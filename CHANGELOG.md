@@ -1,3 +1,15 @@
+# [1.27.0](https://github.com/martynvdijke/slides/compare/v1.26.13...v1.27.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **homelab:** add deck workspace to package-lock ([33aad6b](https://github.com/martynvdijke/slides/commit/33aad6be9b9bf66df1b47fbbb0a7ef54a9f2f4c8))
+
+
+### Features
+
+* **homelab:** add interactive homelab tour deck ([47fc532](https://github.com/martynvdijke/slides/commit/47fc532b15a2abbc8c250fd4438fea54a9b9f45a))
+
 ## [1.26.13](https://github.com/martynvdijke/slides/compare/v1.26.12...v1.26.13) (2026-12-02)
 
 ## [1.26.12](https://github.com/martynvdijke/slides/compare/v1.26.11...v1.26.12) (2026-12-01)
