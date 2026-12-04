@@ -1,0 +1,10 @@
+{
+  "name": "homelab",
+  "private": true,
+  "scripts": {
+    "dev": "slidev slides.md",
+    "build": "slidev build slides.md --out ../../dist/homelab --base ${BASE_PATH:-/}homelab/",
+    "sync:deck": "node scripts/sync-deck.mjs",
+    "sync:deck:dry": "node scripts/sync-deck.mjs --dry-run"
+  }
+}

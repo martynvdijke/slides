@@ -1,0 +1,1092 @@
+---
+theme: default
+title: "Deathstar & the Oracles"
+info: "A tour of a three-host homelab: ~70 containers, ZFS, backups, and live questions."
+date: 2026-12-04
+tags: [homelab, self-hosting, zfs, docker, live-questions]
+routerMode: hash
+transition: slide-left
+mdc: true
+colorSchema: light
+aspectRatio: 16/9
+layout: cover
+class: "cover-slide"
+---
+
+<div class="cover-shell">
+  <div class="cover-copy">
+    <div class="eyebrow">homelab / 2026 <span class="sep">·</span> live tour</div>
+    <h1 class="cover-title">Deathstar<br><span class="accent">&amp; the Oracles</span></h1>
+    <p class="cover-sub">Three hosts, ~70 containers, one very tired UPS. A walk through the boxes that run my house, my media, and my backups.</p>
+    <div class="cover-badges">
+      <span class="badge"><span class="dot"></span> 3 hosts</span>
+      <span class="badge">~70 containers</span>
+      <span class="badge">3 ZFS pools</span>
+      <span class="badge">1 DNS failover</span>
+    </div>
+    <div class="cover-join">
+      <LiveJoin :size="140" :hint="false" />
+    </div>
+  </div>
+  <div class="cover-aside">
+    <div class="readout">
+      <div class="readout-head">
+        <span class="win-dot on"></span><span class="win-dot"></span><span class="win-dot"></span>
+        <span class="readout-title">deathstar — status</span>
+      </div>
+      <div class="readout-body">
+        <div class="readout-row"><span class="readout-key">host</span><span class="readout-val">deathstar</span></div>
+        <div class="readout-row"><span class="readout-key">os</span><span class="readout-val">Arch Linux</span></div>
+        <div class="readout-row"><span class="readout-key">storage</span><span class="readout-val">zfs · datapool · nvmepool · ssdpool</span></div>
+        <div class="readout-row"><span class="readout-key">disks</span><span class="readout-val">6 SATA + 2 NVMe</span></div>
+        <div class="readout-row"><span class="readout-key">compute</span><span class="readout-val"><em>/dev/dri</em> · <em>/dev/kfd</em></span></div>
+        <div class="readout-row"><span class="readout-key">containers</span><span class="readout-val">≈ 70</span></div>
+        <div class="readout-row"><span class="readout-key">network</span><span class="readout-val">docker-mdns · 192.168.3.0/24</span></div>
+        <div class="readout-prompt">$ <span class="caret"></span></div>
+      </div>
+    </div>
+    <div class="cover-note">live questions · scan the code</div>
+  </div>
+</div>
+
+<!--
+Welcome. The deck is a tour of the real setup, not a product pitch.
+Questions are live throughout — the QR stays useful.
+-->
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">01 <span class="sep">/</span> topology</div>
+  <h2 class="deck-title">Three hosts, one job each.</h2>
+</div>
+
+<div class="fleet">
+  <div class="host is-main">
+    <div class="host-top"><span class="host-name-row"><img class="host-icon" src="/icons/arch-linux.svg" alt="Arch Linux"><span class="host-name">deathstar</span></span><span class="host-tag">primary</span></div>
+    <p class="host-role">The house server and NAS. Every disk, every heavy container, every request.</p>
+    <ul class="host-list">
+      <li><span>os</span>Arch Linux</li>
+      <li><span>storage</span>ZFS · 3 pools</li>
+      <li><span>silicon</span>6 SATA + 2 NVMe</li>
+      <li><span>gpu</span>/dev/dri · /dev/kfd</li>
+      <li><span>load</span><em>~70 containers</em></li>
+    </ul>
+  </div>
+  <div class="host">
+    <div class="host-top"><span class="host-name-row"><img class="host-icon" src="/icons/oracle-cloud.svg" alt="Oracle Cloud"><span class="host-name">oracle1</span></span><span class="host-tag">tiny vm</span></div>
+    <p class="host-role">The second DNS answer and a Syncthing mirror. Small on purpose.</p>
+    <ul class="host-list">
+      <li><span>os</span>Debian · apt</li>
+      <li><span>cpu</span>0.25–0.8 cores</li>
+      <li><span>ram</span>96–512 MB / svc</li>
+      <li><span>dns</span>adguardhome</li>
+      <li><span>runs</span>uptime-kuma · syncthing · watchtower</li>
+    </ul>
+  </div>
+  <div class="host">
+    <div class="host-top"><span class="host-name-row"><img class="host-icon" src="/icons/oracle-cloud.svg" alt="Oracle Cloud"><span class="host-name">oracle2</span></span><span class="host-tag">off-site</span></div>
+    <p class="host-role">The third copy. A smaller VM whose only real job is to be somewhere else.</p>
+    <ul class="host-list">
+      <li><span>os</span>Debian · apt</li>
+      <li><span>size</span>smaller still</li>
+      <li><span>runs</span>uptime-kuma · syncthing · watchtower</li>
+      <li><span>mount</span>/root/homelab</li>
+      <li><span>data</span><em>replica target</em></li>
+    </ul>
+  </div>
+</div>
+
+<div class="fleet-foot">
+  <p><span class="k">why split</span>DNS keeps answering if deathstar is down, and a third copy of the data sits off-site.</p>
+  <div class="fleet-legend"><span class="dot"></span> always-free tier</div>
+</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">fig. 01 <span class="sep">/</span> fleet</div>
+  <h2 class="deck-title">The fleet, drawn.</h2>
+</div>
+
+<div class="diagram-wrap">
+  <svg class="diagram-svg w-full h-auto max-w-[920px]" viewBox="0 0 920 300" role="img" aria-label="Fleet topology: deathstar in the centre, oracle1 above right, oracle2 below right. Solid lines show Docker and HTTP, dashed lines show Syncthing replication from deathstar to oracle1 to oracle2.">
+    <defs>
+      <marker id="fa" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1 L6 3.5 L1 6" fill="none" stroke="var(--muted-2)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <marker id="faa" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1 L6 3.5 L1 6" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+    <text x="30" y="38" fill="var(--muted-2)" style="font-size:8px" letter-spacing=".15em">HOME LAN · 192.168.3.0/24</text>
+    <rect x="300" y="70" width="260" height="130" rx="12" fill="#0c1116" stroke="var(--accent)" stroke-opacity=".55"/>
+    <image href="/icons/arch-linux.svg" x="322" y="92" width="26" height="26" preserveAspectRatio="xMidYMid meet"/>
+    <text x="360" y="110" fill="#f1f7fa" style="font-size:18px" font-weight="600">deathstar</text>
+    <text x="322" y="143" fill="var(--muted)" style="font-size:10px">primary · NAS</text>
+    <text x="322" y="163" fill="var(--muted)" style="font-size:10px">~70 containers · Arch Linux</text>
+    <text x="322" y="183" fill="var(--muted-2)" style="font-size:9px">6 SATA + 2 NVMe · NFS server</text>
+    <rect x="700" y="42" width="180" height="94" rx="10" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <image href="/icons/oracle-cloud.svg" x="716" y="56" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>
+    <text x="750" y="74" fill="#f1f7fa" style="font-size:15px" font-weight="600">oracle1</text>
+    <text x="716" y="99" fill="var(--muted)" style="font-size:9.5px">dns + mirror</text>
+    <text x="716" y="118" fill="var(--muted-2)" style="font-size:8.5px">4 services · Debian</text>
+    <rect x="700" y="182" width="180" height="94" rx="10" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <image href="/icons/oracle-cloud.svg" x="716" y="196" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>
+    <text x="750" y="214" fill="#f1f7fa" style="font-size:15px" font-weight="600">oracle2</text>
+    <text x="716" y="239" fill="var(--muted)" style="font-size:9.5px">off-site replica</text>
+    <text x="716" y="258" fill="var(--muted-2)" style="font-size:8.5px">3 services · Debian</text>
+    <path d="M560 112 C 610 108, 650 88, 696 84" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" marker-end="url(#faa)"/>
+    <text x="598" y="94" fill="var(--accent)" style="font-size:8px" letter-spacing=".06em">http · dns</text>
+    <path d="M560 150 C 615 152, 655 124, 696 112" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5 5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" marker-end="url(#fa)"/>
+    <text x="604" y="166" fill="var(--muted-2)" style="font-size:8px" letter-spacing=".06em">syncthing</text>
+    <path d="M790 138 C 797 152, 785 166, 790 178" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5 5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" marker-end="url(#fa)"/>
+    <text x="802" y="162" fill="var(--muted-2)" style="font-size:8px" letter-spacing=".06em">replica</text>
+  </svg>
+</div>
+<div class="figure-cap"><b>fig. 01</b><span class="sep">·</span> solid: docker / http <span class="sep">·</span> dashed: syncthing replication</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">02 <span class="sep">/</span> deathstar</div>
+  <h2 class="deck-title">The numbers that matter.</h2>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <div class="stat-top"><span class="stat-label">zfs pools</span><span class="stat-mark">01</span></div>
+    <div class="stat-num">3</div>
+    <div class="stat-note">datapool<br>nvmepool · ssdpool</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span class="stat-label">physical disks</span><span class="stat-mark">02</span></div>
+    <div class="stat-num">8</div>
+    <div class="stat-note">6 SATA<br>2 NVMe</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span class="stat-label">containers</span><span class="stat-mark">03</span></div>
+    <div class="stat-num">~70</div>
+    <div class="stat-note">on one Arch Linux host<br>Docker bridge</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span class="stat-label">gpu nodes</span><span class="stat-mark">04</span></div>
+    <div class="stat-num">2</div>
+    <div class="stat-note">/dev/dri<br>/dev/kfd passthrough</div>
+  </div>
+</div>
+
+<div class="disk-panel">
+  <p><b>Eight bays, three pools, one NFS server.</b> ZFS owns the storage layer; Docker gets the <code>docker-mdns</code> bridge at <code>192.168.3.0/24</code>.</p>
+  <div class="bays">
+    <div class="bay sata"><span>SATA</span></div>
+    <div class="bay sata"></div>
+    <div class="bay sata"></div>
+    <div class="bay sata"></div>
+    <div class="bay sata"></div>
+    <div class="bay sata"></div>
+    <div class="bay nvme"><span>NVMe</span></div>
+    <div class="bay nvme"></div>
+  </div>
+</div>
+
+<div class="slide-quote">One host to patch. <span>Three pools to scrub.</span> One backup chain to verify.</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">03 <span class="sep">/</span> ingress &amp; identity</div>
+  <h2 class="deck-title">Every request takes the same road.</h2>
+</div>
+
+<div class="diagram-wrap">
+  <svg class="diagram-svg w-full h-auto max-w-[920px]" viewBox="0 0 940 310" role="img" aria-label="Request path: internet resolves through AdGuard DNS to nginx-proxy-manager on 443, then Authelia OIDC, then the app. A dashed 401 redirect returns to login. A separate egress branch runs the arr stack through Gluetun to the internet.">
+    <defs>
+      <marker id="ba" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1 L6 3.5 L1 6" fill="none" stroke="var(--muted-2)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <marker id="baa" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1 L6 3.5 L1 6" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+    <rect x="18" y="54" width="116" height="76" rx="10" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <text x="30" y="84" fill="#f1f7fa" style="font-size:13px" font-weight="600">internet</text>
+    <text x="30" y="106" fill="var(--muted-2)" style="font-size:8.5px">browser / phone</text>
+    <rect x="160" y="54" width="170" height="76" rx="10" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <image href="/icons/adguard-home.svg" x="170" y="66" width="18" height="18" preserveAspectRatio="xMidYMid meet"/>
+    <text x="194" y="84" fill="#f1f7fa" style="font-size:11.5px" font-weight="600">adguardhome</text>
+    <text x="170" y="106" fill="var(--muted-2)" style="font-size:8.5px">DNS · :53</text>
+    <rect x="360" y="54" width="190" height="76" rx="10" fill="#0c1116" stroke="var(--accent)" stroke-opacity=".5"/>
+    <image href="/icons/nginx-proxy-manager.svg" x="370" y="66" width="18" height="18" preserveAspectRatio="xMidYMid meet"/>
+    <text x="394" y="84" fill="#f1f7fa" style="font-size:10.5px" font-weight="600">nginx-proxy-manager</text>
+    <text x="370" y="106" fill="var(--muted-2)" style="font-size:8.5px">TLS · :443</text>
+    <rect x="576" y="54" width="140" height="76" rx="10" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <image href="/icons/authelia.svg" x="586" y="66" width="18" height="18" preserveAspectRatio="xMidYMid meet"/>
+    <text x="610" y="84" fill="#f1f7fa" style="font-size:13px" font-weight="600">authelia</text>
+    <text x="586" y="106" fill="var(--muted-2)" style="font-size:8.5px">OIDC · SSO</text>
+    <rect x="742" y="54" width="160" height="76" rx="10" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <image href="/icons/jellyfin.svg" x="752" y="66" width="18" height="18" preserveAspectRatio="xMidYMid meet"/>
+    <text x="776" y="84" fill="#f1f7fa" style="font-size:13px" font-weight="600">app</text>
+    <text x="752" y="106" fill="var(--muted-2)" style="font-size:8.5px">jellyfin · immich · &#42;arr</text>
+    <path d="M134 92 C 141 90, 152 93, 158 92" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#baa)"/>
+    <text x="134" y="42" fill="var(--accent)" style="font-size:7.5px" letter-spacing=".08em">DNS</text>
+    <path d="M330 92 C 338 90, 350 93, 358 92" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#baa)"/>
+    <text x="314" y="42" fill="var(--accent)" style="font-size:7.5px" letter-spacing=".08em">A RECORD</text>
+    <path d="M550 92 C 558 90, 568 93, 574 92" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#baa)"/>
+    <text x="502" y="42" fill="var(--accent)" style="font-size:7.5px" letter-spacing=".08em">FORWARD AUTH</text>
+    <path d="M716 92 C 724 90, 734 93, 740 92" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#baa)"/>
+    <text x="704" y="42" fill="var(--accent)" style="font-size:7.5px" letter-spacing=".08em">ALLOW</text>
+    <rect x="560" y="206" width="130" height="54" rx="9" fill="#0c1116" stroke="var(--accent)" stroke-opacity=".35" stroke-dasharray="4 4"/>
+    <text x="574" y="228" fill="#f1f7fa" style="font-size:11px" font-weight="600">login</text>
+    <text x="574" y="246" fill="var(--muted-2)" style="font-size:8px">401 · redirect</text>
+    <path d="M646 130 C 642 156, 632 180, 626 204" fill="none" stroke="var(--accent)" stroke-width="1" stroke-dasharray="4 4" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#baa)"/>
+    <text x="650" y="172" fill="var(--accent)" style="font-size:7.5px" letter-spacing=".08em">401</text>
+    <rect x="700" y="206" width="150" height="54" rx="9" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <image href="/icons/gluetun.svg" x="710" y="216" width="16" height="16" preserveAspectRatio="xMidYMid meet"/>
+    <text x="732" y="228" fill="#f1f7fa" style="font-size:11px" font-weight="600">gluetun</text>
+    <text x="710" y="246" fill="var(--muted-2)" style="font-size:8px">VPN exit</text>
+    <path d="M822 130 C 820 158, 792 180, 776 204" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#baa)"/>
+    <text x="828" y="172" fill="var(--accent)" style="font-size:7.5px" letter-spacing=".08em">ARR EGRESS</text>
+    <path d="M850 233 C 864 231, 876 234, 888 233" fill="none" stroke="var(--muted)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#ba)"/>
+    <text x="892" y="236" fill="var(--muted-2)" style="font-size:7.5px">internet</text>
+    <path d="M560 233 C 440 270, 190 282, 76 132" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5 5" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#ba)"/>
+    <text x="292" y="282" fill="var(--muted-2)" style="font-size:7.5px" letter-spacing=".06em">REDIRECT → BROWSER</text>
+  </svg>
+</div>
+<div class="figure-cap"><b>fig. 02</b><span class="sep">·</span> solid: request + egress <span class="sep">·</span> dashed: 401</div>
+
+<!--
+No Traefik anywhere. If a request reaches an app, it came through
+nginx-proxy-manager and (for most apps) Authelia first.
+-->
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">04 <span class="sep">/</span> services — media &amp; photos</div>
+  <h2 class="deck-title">The app zoo, part one.</h2>
+</div>
+
+<div class="zoo">
+  <section class="panel k-media">
+    <div class="panel-head">
+      <div><div class="panel-kicker">media</div><div class="panel-title">Watch, acquire, tidy</div></div>
+      <div class="panel-count">15<small>services</small></div>
+    </div>
+    <div class="svc-group">
+      <div class="svc-label">watch <span>4</span></div>
+      <div class="chips">
+        <span class="chip"><img src="/icons/jellyfin.svg" alt=""><b>jellyfin</b><i>media server</i></span>
+        <span class="chip"><img src="/icons/jellystat.svg" alt=""><b>jellystat</b><i>stats</i></span>
+        <span class="chip"><img src="/icons/seerr.svg" alt=""><b>seerr</b><i>requests</i></span>
+        <span class="chip"><img src="/icons/wizarr.svg" alt=""><b>wizarr</b><i>invites</i></span>
+      </div>
+    </div>
+    <div class="svc-group">
+      <div class="svc-label">acquire <span>5</span></div>
+      <div class="chips">
+        <span class="chip"><img src="/icons/sonarr.svg" alt=""><b>sonarr</b><i>TV</i></span>
+        <span class="chip"><img src="/icons/radarr.svg" alt=""><b>radarr</b><i>films</i></span>
+        <span class="chip"><img src="/icons/bazarr.svg" alt=""><b>bazarr</b><i>subtitles</i></span>
+        <span class="chip"><img src="/icons/prowlarr.svg" alt=""><b>prowlarr</b><i>indexers</i></span>
+        <span class="chip"><img src="/icons/pinchflat.svg" alt=""><b>pinchflat</b><i>YouTube</i></span>
+      </div>
+    </div>
+    <div class="svc-group">
+      <div class="svc-label">download <span>2</span></div>
+      <div class="chips">
+        <span class="chip"><img src="/icons/deluge.svg" alt=""><b>deluge</b><i>torrents</i></span>
+        <span class="chip"><img src="/icons/nzbget.svg" alt=""><b>nzbget</b><i>usenet</i></span>
+      </div>
+    </div>
+    <div class="svc-group">
+      <div class="svc-label">tidy <span>4</span></div>
+      <div class="chips">
+        <span class="chip"><b>cleanuparr</b></span>
+        <span class="chip"><b>houndarr</b></span>
+        <span class="chip"><b>spottarr</b></span>
+        <span class="chip"><b>mousehole</b><i>*arr proxy</i></span>
+      </div>
+    </div>
+    <div class="panel-note"><b>Gluetun is the exit.</b> prowlarr, deluge, nzbget and mousehole all run in its network namespace.</div>
+  </section>
+
+  <section class="panel k-photos">
+    <div class="panel-head">
+      <div><div class="panel-kicker">photos</div><div class="panel-title">One library, four parts</div></div>
+      <div class="panel-count">7<small>services</small></div>
+    </div>
+    <div class="svc-group">
+      <div class="svc-label">core stack <span>4</span></div>
+      <div class="chips">
+        <span class="chip"><img src="/icons/immich.svg" alt=""><b>immich-server</b><i>library</i></span>
+        <span class="chip"><img src="/icons/immich.svg" alt=""><b>immich-machine-learning</b><i>ML</i></span>
+        <span class="chip"><img src="/icons/redis.svg" alt=""><b>immich-redis</b><i>valkey</i></span>
+        <span class="chip"><img src="/icons/postgresql.svg" alt=""><b>immich-database</b><i>pg 14 + vectorchord</i></span>
+      </div>
+    </div>
+    <div class="svc-group">
+      <div class="svc-label">clients &amp; extras <span>3</span></div>
+      <div class="chips">
+        <span class="chip"><img src="/icons/vibecoded.svg" alt=""><b>immich-swipe</b><i>swipe</i></span>
+        <span class="chip"><img src="/icons/immich.svg" alt=""><b>immich-frame-thuis</b><i>frame</i></span>
+        <span class="chip"><img src="/icons/immich.svg" alt=""><b>immich-partner-sharing</b><i>sharing</i></span>
+      </div>
+    </div>
+    <div class="panel-note"><b>Postgres 14 + vectorchord</b> for search, <b>valkey</b> for cache. The ML container does the recognition.</div>
+    <div class="photo-flow">
+      <div><span>phone</span><span class="arr">→</span><b>immich-server</b></div>
+      <div><span>server</span><span class="arr">→</span><b>ML · valkey · postgres</b></div>
+    </div>
+  </section>
+</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">05 <span class="sep">/</span> services — everything else</div>
+  <h2 class="deck-title">The app zoo, part two.</h2>
+</div>
+
+<div class="zoo-rows">
+  <div class="zoo-top">
+    <section class="panel k-docs">
+      <div class="panel-head">
+        <div><div class="panel-kicker">documents &amp; life</div><div class="panel-title">Paper, food, books</div></div>
+        <div class="panel-count">10<small>services</small></div>
+      </div>
+      <div class="svc-group">
+        <div class="svc-label">read <span>4</span></div>
+        <div class="chips">
+          <span class="chip"><img src="/icons/paperless-ngx.svg" alt=""><b>paperless-ngx</b><i>documents</i></span>
+          <span class="chip"><img src="/icons/wallabag.svg" alt=""><b>wallabag</b><i>read later</i></span>
+          <span class="chip"><img src="/icons/freshrss.svg" alt=""><b>freshrss</b><i>feeds</i></span>
+          <span class="chip"><b>mailarchive</b><i>mail</i></span>
+        </div>
+      </div>
+      <div class="svc-group">
+        <div class="svc-label">life <span>6</span></div>
+        <div class="chips">
+          <span class="chip"><img src="/icons/mealie.svg" alt=""><b>mealie</b><i>recipes</i></span>
+          <span class="chip"><img src="/icons/audiobookshelf.svg" alt=""><b>audiobookshelf</b><i>audio</i></span>
+          <span class="chip"><img src="/icons/booklore.svg" alt=""><b>booklore</b><i>books</i></span>
+          <span class="chip"><img src="/icons/bindery.svg" alt=""><b>bindery</b></span>
+          <span class="chip"><img src="/icons/changedetection.svg" alt=""><b>changedetection</b><i>watcher</i></span>
+          <span class="chip"><img src="/icons/syncthing.svg" alt=""><b>syncthing</b><i>sync</i></span>
+        </div>
+      </div>
+    </section>
+
+  <section class="panel k-dev">
+      <div class="panel-head">
+        <div><div class="panel-kicker">dev &amp; tools</div><div class="panel-title">Build, look, poke</div></div>
+        <div class="panel-count">10<small>services</small></div>
+      </div>
+      <div class="svc-group">
+        <div class="svc-label">build <span>4</span></div>
+        <div class="chips">
+          <span class="chip"><img src="/icons/forgejo.svg" alt=""><b>forgejo</b><i>git</i></span>
+          <span class="chip"><img src="/icons/termix.svg" alt=""><b>termix</b><i>terminal</i></span>
+          <span class="chip"><img src="/icons/filebrowser.svg" alt=""><b>filebrowser</b><i>files</i></span>
+          <span class="chip"><b>chromium</b><i>browser</i></span>
+        </div>
+      </div>
+      <div class="svc-group">
+        <div class="svc-label">observe <span>3</span></div>
+        <div class="chips">
+          <span class="chip"><img src="/icons/openobserve.svg" alt=""><b>openobserve</b><i>logs</i></span>
+          <span class="chip"><b>slides</b><i>this deck</i></span>
+          <span class="chip"><img src="/icons/flaresolverr.svg" alt=""><b>flaresolverr</b></span>
+        </div>
+      </div>
+      <div class="svc-group">
+        <div class="svc-label">tools <span>3</span></div>
+        <div class="chips">
+          <span class="chip"><img src="/icons/omni-tools.svg" alt=""><b>omnitools</b></span>
+          <span class="chip"><img src="/icons/vibecoded.svg" alt=""><b>listsync</b></span>
+          <span class="chip"><img src="/icons/swiparr.svg" alt=""><b>swiparr</b></span>
+        </div>
+      </div>
+    </section>
+
+  <section class="panel k-home">
+      <div class="panel-head">
+        <div><div class="panel-kicker">home</div><div class="panel-title">The house itself</div></div>
+        <div class="panel-count">3<small>services</small></div>
+      </div>
+      <div class="svc-group">
+        <div class="svc-label">control <span>3</span></div>
+        <div class="chips">
+          <span class="chip"><img src="/icons/home-assistant.svg" alt=""><b>homeassistant</b><i>:8123</i></span>
+          <span class="chip"><b>eufy-security-ws</b><i>:3000</i></span>
+          <span class="chip"><img src="/icons/immich.svg" alt=""><b>immich-frame-thuis</b><i>frame</i></span>
+        </div>
+      </div>
+      <div class="panel-note"><b>HA stable</b> on :8123. The camera bridge is <b>eufy-security-ws</b>; the home frame is Immich.</div>
+    </section>
+  </div>
+
+  <div class="zoo-link"><img src="/icons/vibecoded.svg" alt=""><span><b>Personal apps</b> live on the vibecoded shelf; vaultwarden, backvault and umami stay on the infra side.</span><span class="arr">→</span></div>
+</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">06 <span class="sep">/</span> storage &amp; backups</div>
+  <h2 class="deck-title">Three copies, or it didn't happen.</h2>
+</div>
+
+<div class="diagram-wrap">
+  <svg class="diagram-svg w-full h-auto max-w-[920px]" viewBox="0 0 920 330" role="img" aria-label="Storage and backup: ZFS pools feed snapshots, snapshots feed restic via Backrest, and restic writes to oracle2 off-site. A separate dashed Syncthing line replicates deathstar to oracle1 to oracle2. An annotation says disk dies, restore from snapshot, restic, or replica.">
+    <defs>
+      <marker id="ca" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1 L6 3.5 L1 6" fill="none" stroke="var(--muted-2)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <marker id="caa" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1 L6 3.5 L1 6" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+    <rect x="18" y="52" width="190" height="88" rx="10" fill="#0c1116" stroke="var(--accent)" stroke-opacity=".45"/>
+    <image href="/icons/arch-linux.svg" x="32" y="66" width="20" height="20" preserveAspectRatio="xMidYMid meet"/>
+    <text x="60" y="80" fill="#f1f7fa" style="font-size:13px" font-weight="600">ZFS pools</text>
+    <text x="32" y="102" fill="var(--muted)" style="font-size:8.5px">datapool · nvmepool · ssdpool</text>
+    <text x="32" y="118" fill="var(--muted-2)" style="font-size:8px">6 SATA + 2 NVMe</text>
+    <text x="32" y="132" fill="var(--muted-2)" style="font-size:8px">per-pool scrub timers</text>
+    <rect x="250" y="52" width="190" height="88" rx="10" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <text x="264" y="80" fill="#f1f7fa" style="font-size:13px" font-weight="600">snapshots</text>
+    <text x="264" y="102" fill="var(--muted)" style="font-size:8.5px">hourly / daily / weekly</text>
+    <text x="264" y="118" fill="var(--muted-2)" style="font-size:8px">monthly</text>
+    <text x="264" y="132" fill="var(--muted-2)" style="font-size:8px">zed emails ZFS events</text>
+    <rect x="482" y="52" width="200" height="88" rx="10" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <text x="496" y="80" fill="#f1f7fa" style="font-size:13px" font-weight="600">restic · backrest</text>
+    <text x="496" y="102" fill="var(--muted)" style="font-size:8.5px">:9898 · restic UI</text>
+    <text x="496" y="118" fill="var(--muted-2)" style="font-size:8px">copy_to_backuppool</text>
+    <text x="496" y="132" fill="var(--muted-2)" style="font-size:8px">backvault → Vaultwarden</text>
+    <rect x="724" y="52" width="178" height="88" rx="10" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+    <image href="/icons/oracle-cloud.svg" x="738" y="66" width="20" height="20" preserveAspectRatio="xMidYMid meet"/>
+    <text x="766" y="80" fill="#f1f7fa" style="font-size:13px" font-weight="600">oracle2</text>
+    <text x="738" y="102" fill="var(--muted)" style="font-size:8.5px">off-site replica</text>
+    <text x="738" y="118" fill="var(--muted-2)" style="font-size:8px">restic target</text>
+    <text x="738" y="132" fill="var(--muted-2)" style="font-size:8px">Syncthing target</text>
+    <path d="M208 96 C 222 94, 236 97, 248 96" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#caa)"/>
+    <text x="210" y="42" fill="var(--muted-2)" style="font-size:7.5px" letter-spacing=".08em">ZFS</text>
+    <path d="M440 96 C 454 94, 468 97, 480 96" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#caa)"/>
+    <text x="440" y="42" fill="var(--muted-2)" style="font-size:7.5px" letter-spacing=".08em">SNAPSHOT</text>
+    <path d="M682 96 C 696 94, 710 97, 722 96" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#caa)"/>
+    <text x="684" y="42" fill="var(--muted-2)" style="font-size:7.5px" letter-spacing=".08em">RESTIC</text>
+    <rect x="18" y="190" width="150" height="54" rx="9" fill="#0c1116" stroke="rgba(255,255,255,.12)"/>
+    <image href="/icons/arch-linux.svg" x="30" y="202" width="16" height="16" preserveAspectRatio="xMidYMid meet"/>
+    <text x="52" y="214" fill="#f1f7fa" style="font-size:10.5px">deathstar</text>
+    <text x="30" y="232" fill="var(--muted-2)" style="font-size:7.5px">syncthing source</text>
+    <rect x="250" y="190" width="150" height="54" rx="9" fill="#0c1116" stroke="rgba(255,255,255,.12)"/>
+    <image href="/icons/oracle-cloud.svg" x="262" y="202" width="16" height="16" preserveAspectRatio="xMidYMid meet"/>
+    <text x="284" y="214" fill="#f1f7fa" style="font-size:10.5px">oracle1</text>
+    <text x="262" y="232" fill="var(--muted-2)" style="font-size:7.5px">mirror</text>
+    <rect x="724" y="190" width="178" height="54" rx="9" fill="#0c1116" stroke="rgba(255,255,255,.12)" stroke-dasharray="3 3"/>
+    <image href="/icons/oracle-cloud.svg" x="736" y="202" width="16" height="16" preserveAspectRatio="xMidYMid meet"/>
+    <text x="758" y="214" fill="#f1f7fa" style="font-size:10.5px">oracle2</text>
+    <text x="736" y="232" fill="var(--muted-2)" style="font-size:7.5px">replica target</text>
+    <path d="M168 217 C 190 215, 228 219, 248 217" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5 5" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#ca)"/>
+    <path d="M400 217 C 470 214, 650 220, 722 217" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5 5" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#ca)"/>
+    <text x="484" y="208" fill="var(--muted-2)" style="font-size:8px" letter-spacing=".06em">syncthing · replication</text>
+    <rect x="18" y="278" width="430" height="34" rx="8" fill="rgba(230,181,102,.04)" stroke="var(--warn)" stroke-opacity=".55" stroke-dasharray="4 4"/>
+    <text x="32" y="300" fill="var(--warn)" style="font-size:9px" letter-spacing=".02em">disk dies → restore: snapshot · restic · replica</text>
+  </svg>
+</div>
+<div class="figure-cap"><b>fig. 03</b><span class="sep">·</span> solid: backup path <span class="sep">·</span> dashed: syncthing replication</div>
+
+<div class="storage-quote">Snapshots are for mistakes. <span>Backups are for disasters.</span></div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">07 <span class="sep">/</span> failure story</div>
+  <h2 class="deck-title">A disk dies.</h2>
+</div>
+
+<div class="story">
+  <div class="story-step">
+    <div class="story-num">01</div>
+    <div class="story-title">SMART trips</div>
+    <p class="story-text">Scrutiny surfaces the failing attribute before the drive disappears.</p>
+  </div>
+  <div class="story-step">
+    <div class="story-num">02</div>
+    <div class="story-title">zed mails you</div>
+    <p class="story-text">A ZFS event lands in your inbox with the pool and the device.</p>
+  </div>
+  <div class="story-step">
+    <div class="story-num">03</div>
+    <div class="story-title">zpool status</div>
+    <p class="story-text">The device is faulted. Redundancy decides whether the pool is still serving.</p>
+  </div>
+  <div class="story-step">
+    <div class="story-num">04</div>
+    <div class="story-title">replace + resilver</div>
+    <p class="story-text">Swap the disk; ZFS rebuilds from parity or mirror if the pool has it.</p>
+  </div>
+  <div class="story-step">
+    <div class="story-num">05</div>
+    <div class="story-title">restore</div>
+    <p class="story-text">Backrest/restic, a snapshot, or the oracle2 replica — whichever the failure needs.</p>
+  </div>
+</div>
+
+<div class="story-quote">If the pool had no redundancy, <b>snapshots died with it.</b> The off-site replica is the copy that survives the house.</div>
+
+<!--
+The honest version: snapshots live on the same pool. They are not a backup.
+That is the whole reason for restic and the oracle2 replica.
+-->
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">08 <span class="sep">/</span> the oracles</div>
+  <h2 class="deck-title">Small VMs, real jobs.</h2>
+</div>
+
+<div class="oracle-grid">
+  <section class="oracle is-primary">
+    <div class="oracle-head"><span class="host-name-row"><img class="host-icon" src="/icons/oracle-cloud.svg" alt="Oracle Cloud"><span class="host-name">oracle1</span></span><span class="host-tag">dns + mirror</span></div>
+    <div class="spec-row">
+      <span class="spec">Debian · apt</span>
+      <span class="spec">0.25–0.8 CPU</span>
+      <span class="spec">96–512 MB / svc</span>
+    </div>
+    <div class="svc-table">
+      <div class="svc-row"><b>uptime-kuma</b><span>:3001</span></div>
+      <div class="svc-row"><b>syncthing</b><span>:8384 · :22000 · :21027</span><i class="note">/data → /sync</i></div>
+      <div class="svc-row"><b>adguardhome</b><span>DNS 53 · 784 · 853</span><i class="note">:3000</i></div>
+      <div class="svc-row"><b>watchtower</b><span>auto-update</span></div>
+    </div>
+  </section>
+
+  <section class="oracle">
+    <div class="oracle-head"><span class="host-name-row"><img class="host-icon" src="/icons/oracle-cloud.svg" alt="Oracle Cloud"><span class="host-name">oracle2</span></span><span class="host-tag">off-site replica</span></div>
+    <div class="spec-row">
+      <span class="spec">Debian · apt</span>
+      <span class="spec">smaller still</span>
+      <span class="spec">same tiny services</span>
+    </div>
+    <div class="svc-table">
+      <div class="svc-row"><b>uptime-kuma</b><span>:3001</span></div>
+      <div class="svc-row"><b>syncthing</b><span>replica</span><i class="note">/root/homelab</i></div>
+      <div class="svc-row"><b>watchtower</b><span>auto-update</span></div>
+    </div>
+    <div class="oracle-note">No AdGuard here — oracle1 is the DNS node. oracle2 is the data copy.</div>
+  </section>
+</div>
+
+<div class="failover">
+  <div class="failover-row"><span class="fo-label">dns</span><b>deathstar AdGuard</b><span class="arr">⇄</span><b>adguardsync</b><span class="arr">⇄</span><b>oracle1 AdGuard</b><span>53 · 784 · 853</span></div>
+  <div class="failover-row"><span class="fo-label">data</span><b>deathstar</b><span class="arr">→</span><b>oracle1</b><span class="arr">→</span><b>oracle2</b><span>syncthing</span></div>
+</div>
+
+<div class="fleet-foot">
+  <p><span class="k">always free</span>A second DNS answer and a third data copy, at no extra cost.</p>
+</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">09 <span class="sep">/</span> operations</div>
+  <h2 class="deck-title">Boring on purpose.</h2>
+</div>
+
+<div class="ops-grid">
+  <section class="ops-col">
+    <div class="ops-head"><span class="ops-kicker">ship</span><span class="ops-count">5</span></div>
+    <div class="ops-item"><span class="ops-name">watchtower</span><span class="ops-role">Updates images without a ceremony.</span></div>
+    <div class="ops-item"><span class="ops-name">homelab-update.sh</span><span class="ops-role">Daily: git pull, then compose up.</span></div>
+    <div class="ops-item"><span class="ops-name">compose</span><span class="ops-role">Services declared in files, not clicks.</span></div>
+    <div class="ops-item"><span class="ops-name">systemd</span><span class="ops-role">Timers for prune, scrub, updates.</span></div>
+    <div class="ops-item"><span class="ops-name">docker-prune</span><span class="ops-role">Two-day cleanup timer.</span></div>
+  </section>
+
+  <section class="ops-col">
+    <div class="ops-head"><span class="ops-kicker">watch</span><span class="ops-count">6</span></div>
+    <div class="ops-item"><span class="ops-name">uptime-kuma</span><span class="ops-role">Is it up?</span></div>
+    <div class="ops-item"><span class="ops-name">scrutiny</span><span class="ops-role">SMART, per disk.</span></div>
+    <div class="ops-item"><span class="ops-name">netdata</span><span class="ops-role">Live host metrics.</span></div>
+    <div class="ops-item"><span class="ops-name">openobserve</span><span class="ops-role">Logs and traces.</span></div>
+    <div class="ops-item"><span class="ops-name">crowdsec</span><span class="ops-role">Intrusion + firewall bouncer.</span></div>
+    <div class="ops-item"><span class="ops-name">gotify</span><span class="ops-role">Notifications.</span></div>
+  </section>
+
+  <section class="ops-col">
+    <div class="ops-head"><span class="ops-kicker">survive</span><span class="ops-count">5</span></div>
+    <div class="ops-item"><span class="ops-name">tailscale</span><span class="ops-role">Reach it from anywhere.</span></div>
+    <div class="ops-item"><span class="ops-name">apcupsd</span><span class="ops-role">The UPS has an opinion.</span></div>
+    <div class="ops-item"><span class="ops-name">zfs-auto-snapshot</span><span class="ops-role">Hourly → monthly.</span></div>
+    <div class="ops-item"><span class="ops-name">zed</span><span class="ops-role">ZFS events by mail.</span></div>
+    <div class="ops-item"><span class="ops-name">scrub timers</span><span class="ops-role">Per pool, on schedule.</span></div>
+  </section>
+</div>
+
+<div class="loop">
+  <span class="loop-label">daily</span>
+  <span class="loop-step">git pull</span><span class="loop-arrow">→</span>
+  <span class="loop-step">compose up</span><span class="loop-arrow">→</span>
+  <span class="loop-step">prune</span><span class="loop-arrow">→</span>
+  <span class="loop-step">alert</span>
+  <span class="loop-note">gotify + zfs mail</span>
+</div>
+
+<div class="ops-extra">also on the host · k3s · haos-agent · vnstatd · avahi · opencode-update timer</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">10 <span class="sep">/</span> self-built</div>
+  <h2 class="deck-title">The vibecoded shelf.</h2>
+</div>
+
+<div class="vc-thesis">
+  <div>
+    <p class="vc-lede"><b>Seventeen services I built instead of buying.</b> Almost all are Go + SQLite single binaries, most were built with AI agents, and each is small enough to ship in a weekend.</p>
+    <div class="vc-stats">
+      <div class="vc-stat"><b>17</b><span>self-built services</span></div>
+      <div class="vc-stat"><b>13</b><span>Go + SQLite</span></div>
+      <div class="vc-stat"><b>~1</b><span>weekend each</span></div>
+    </div>
+    <div class="vc-agents">
+      <p>The loop: write the spec in <code>openspec/</code>, set the rules in <code>AGENTS.md</code>, point <code>.opencode/</code> at it, then ship the image.</p>
+    </div>
+    <div class="vc-dist">
+      <div class="vc-dist-head"><span>stack split</span><span>16 deployed</span></div>
+      <div class="vc-bar-row"><span class="vc-bar-label">go</span><div class="vc-bar"><i style="width:81.25%"></i></div><span class="vc-bar-n">13</span></div>
+      <div class="vc-bar-row"><span class="vc-bar-label">vue</span><div class="vc-bar"><i style="width:6.25%"></i></div><span class="vc-bar-n">1</span></div>
+      <div class="vc-bar-row"><span class="vc-bar-label">python</span><div class="vc-bar"><i style="width:6.25%"></i></div><span class="vc-bar-n">1</span></div>
+      <div class="vc-bar-row"><span class="vc-bar-label">hugo</span><div class="vc-bar"><i style="width:6.25%"></i></div><span class="vc-bar-n">1</span></div>
+    </div>
+  </div>
+  <aside class="vc-manifest">
+    <div class="vc-manifest-title">on the shelf</div>
+    <div class="vc-list">
+      <span>sodapop</span><span>villum</span><span>heat</span><span>ledit</span>
+      <span>immich-swipe</span><span>traces</span><span>gitlens</span><span>synapse</span>
+      <span>the shelf</span><span>taskmaster</span><span>sandwitches</span><span>redchef</span>
+      <span>listsync</span><span>vandyke</span><span>datey</span><span>vandijke.xyz</span>
+      <span>meetup</span>
+    </div>
+    <div class="vc-agents">
+      <p>Deployed as <code>ghcr.io/martynvdijke/*:latest</code>, except <code>meetup</code> — built, not deployed.</p>
+    </div>
+  </aside>
+</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">11 <span class="sep">/</span> self-built</div>
+  <h2 class="deck-title">Nine from the shelf.</h2>
+</div>
+
+<div class="vc-grid">
+  <article class="vc-card">
+    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">01</span></div>
+    <h3>Sodapop</h3>
+    <p class="vc-hook">Untappd for soda: barcode scans, ratings, taste-twin recs, share cards.</p>
+    <div class="vc-stack">Go · Ent/SQLite · TS PWA · Flutter</div>
+  </article>
+  <article class="vc-card">
+    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">02</span></div>
+    <h3>Villum</h3>
+    <p class="vc-hook">D&amp;D 5e campaigns and characters: spell slots, rests, AI content.</p>
+    <div class="vc-stack">Go/Gin · Vite/TS · SQLite FTS5</div>
+  </article>
+  <article class="vc-card">
+    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">03</span></div>
+    <h3>Heat</h3>
+    <p class="vc-hook">Digital side-along for Heat: races, championships, board-photo track extraction.</p>
+    <div class="vc-stack">Go · TS/Bootstrap · SQLite · WS</div>
+  </article>
+  <article class="vc-card">
+    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">04</span></div>
+    <h3>LEDit</h3>
+    <p class="vc-hook">Rotating F1, weather, crypto, *arr and RSS feed pushed to physical LED matrices.</p>
+    <div class="vc-stack">Go/Gin · Vite TS · WebSocket</div>
+  </article>
+  <article class="vc-card">
+    <div class="vc-card-top"><img class="vc-icon" src="/icons/immich.svg" alt=""><span class="vc-num">05</span></div>
+    <h3>Immich Swipe</h3>
+    <p class="vc-hook">Tinder-style Immich triage: swipe keep or trash, undo, album hotkeys.</p>
+    <div class="vc-stack">Vue 3 · TS · Vite PWA</div>
+  </article>
+  <article class="vc-card">
+    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">06</span></div>
+    <h3>Traces</h3>
+    <p class="vc-hook">“Spotify Wrapped” for your own life: timeline, memories, media, analytics.</p>
+    <div class="vc-stack">Go · TypeScript · SQLite</div>
+  </article>
+  <article class="vc-card">
+    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">07</span></div>
+    <h3>GitLens</h3>
+    <p class="vc-hook">One dashboard for every repo: commits, CI, PRs, DORA, bulk Renovate.</p>
+    <div class="vc-stack">Go/Gin · HTMX · WebSocket</div>
+  </article>
+  <article class="vc-card">
+    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">08</span></div>
+    <h3>Synapse</h3>
+    <p class="vc-hook">Reads compose and NPM hosts, wires services into Uptime Kuma and Authelia.</p>
+    <div class="vc-stack">Go/Gin · SQLite</div>
+  </article>
+  <article class="vc-card">
+    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">09</span></div>
+    <h3>The Shelf</h3>
+    <p class="vc-hook">Board-game collection, play log, BGG sync, shelf of shame, teach sheets.</p>
+    <div class="vc-stack">Go · server HTML · TS · SQLite</div>
+  </article>
+</div>
+
+<div class="vc-also"><b>also:</b> taskmaster · sandwitches · redchef · listsync · vandyke · datey · vandijke.xyz</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">12 <span class="sep">/</span> self-built</div>
+  <h2 class="deck-title">One binary, one database, one deploy.</h2>
+</div>
+
+<div class="vc-build">
+  <div>
+    <div class="diagram-wrap">
+      <svg class="diagram-svg w-full h-auto max-w-[720px]" viewBox="0 0 720 240" role="img" aria-label="App template: a repo with openspec, AGENTS.md and .opencode builds a Go binary with an embedded frontend, backed by one SQLite file, with Authelia OIDC. It ships as a ghcr image and watchtower updates it on deathstar.">
+        <defs>
+          <marker id="va" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M1 1 L6 3.5 L1 6" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="vam" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M1 1 L6 3.5 L1 6" fill="none" stroke="var(--muted-2)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <rect x="10" y="56" width="150" height="62" rx="9" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+        <text x="24" y="80" fill="#f1f7fa" style="font-size:12px" font-weight="600">repo</text>
+        <text x="24" y="98" fill="var(--muted-2)" style="font-size:8px">openspec/ · AGENTS.md</text>
+        <rect x="200" y="56" width="150" height="62" rx="9" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+        <text x="214" y="80" fill="#f1f7fa" style="font-size:12px" font-weight="600">go build</text>
+        <text x="214" y="98" fill="var(--muted-2)" style="font-size:8px">embed the frontend</text>
+        <rect x="390" y="44" width="170" height="86" rx="10" fill="#0c1116" stroke="var(--accent)" stroke-opacity=".45"/>
+        <text x="404" y="70" fill="#f1f7fa" style="font-size:13px" font-weight="600">one binary</text>
+        <text x="404" y="90" fill="var(--muted)" style="font-size:8.5px">API + embedded UI</text>
+        <text x="404" y="106" fill="var(--muted-2)" style="font-size:8px">OIDC via Authelia</text>
+        <rect x="600" y="56" width="110" height="62" rx="9" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
+        <text x="614" y="80" fill="#f1f7fa" style="font-size:12px" font-weight="600">SQLite</text>
+        <text x="614" y="98" fill="var(--muted-2)" style="font-size:8px">one file</text>
+        <path d="M160 87 C 176 85, 184 89, 198 87" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#va)"/>
+        <path d="M350 87 C 366 85, 374 89, 388 87" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#va)"/>
+        <path d="M560 87 C 576 85, 584 89, 598 87" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#va)"/>
+        <rect x="390" y="164" width="170" height="48" rx="8" fill="#0c1116" stroke="rgba(255,255,255,.12)" stroke-dasharray="4 4"/>
+        <text x="404" y="184" fill="#f1f7fa" style="font-size:10.5px">authelia</text>
+        <text x="404" y="200" fill="var(--muted-2)" style="font-size:8px">OIDC · one login</text>
+        <path d="M475 130 C 472 144, 478 154, 475 162" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="4 4" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#vam)"/>
+        <text x="484" y="150" fill="var(--muted-2)" style="font-size:7.5px">SSO</text>
+      </svg>
+    </div>
+    <div class="figure-cap"><b>fig. 04</b><span class="sep">·</span> the template behind most of the shelf</div>
+  </div>
+
+  <div class="vc-build-notes">
+    <div class="vc-build-note"><b>single Go binary</b><span>The frontend is embedded; no separate web server.</span></div>
+    <div class="vc-build-note"><b>SQLite</b><span>One file per app, no database container.</span></div>
+    <div class="vc-build-note"><b>Authelia OIDC</b><span>One login for the whole shelf.</span></div>
+    <div class="vc-build-note"><b>ghcr.io/martynvdijke/&#42;</b><span>One image per app, tagged latest.</span></div>
+    <div class="vc-build-note"><b>watchtower</b><span>Pulls the next image automatically.</span></div>
+  </div>
+</div>
+
+<div class="vc-deploy">
+  <div class="vc-deploy-step"><span>01</span><b>git push</b><i>forgejo</i></div>
+  <span class="vc-deploy-arr">→</span>
+  <div class="vc-deploy-step"><span>02</span><b>image</b><i>ghcr.io/…:latest</i></div>
+  <span class="vc-deploy-arr">→</span>
+  <div class="vc-deploy-step"><span>03</span><b>watchtower</b><i>pulls</i></div>
+  <span class="vc-deploy-arr">→</span>
+  <div class="vc-deploy-step"><span>04</span><b>deathstar</b><i>runs</i></div>
+</div>
+
+<div class="vc-undeployed">also built, not deployed · <b>meetup</b> (single Go binary, QR live polls/Q&amp;A) · <b>trmnl plugins</b> · <b>renovate operator</b> · <b>grimmealie</b> · <b>materialistic</b></div>
+
+---
+layout: center
+class: "quiz-divider"
+---
+
+<div class="quiz-intro">
+  <div class="eyebrow">13 <span class="sep">/</span> live</div>
+  <h2 class="quiz-title">Your turn.</h2>
+  <p class="quiz-sub">Nine questions, eight formats. Scan once and the deck follows along.</p>
+  <LiveJoin :size="180" />
+</div>
+
+<!--
+The layout slides below are also mirrored as `live-question` blocks.
+`extract-questions.mjs` only scans comments, so this keeps questions.json
+complete for the Go seed path; the frontmatter still drives the widget.
+-->
+
+---
+layout: poll
+interactive: true
+id: quiz-containers
+prompt: "How many containers run on deathstar?"
+options: ["~20", "~40", "~70", "100+"]
+points: 100
+timeLimit: 25
+correct: 2
+---
+
+<!--
+First easy one. The number is approximate, but "~70" is the honest answer.
+-->
+
+<!-- live-question
+id: quiz-containers
+kind: poll
+prompt: How many containers run on deathstar?
+options:
+  - "~20"
+  - "~40"
+  - "~70"
+  - "100+"
+correct: "~70"
+points: 100
+time_limit_s: 25
+-->
+
+---
+layout: center
+class: "question-slide"
+---
+
+<div class="q-wrap">
+  <div class="eyebrow">quiz 02 <span class="sep">/</span> multi-select</div>
+  <h2 class="q-title">Which one does <em>not</em> run on the Oracle VMs?</h2>
+  <div class="q-options">
+    <div class="q-option"><span class="q-key">A</span> uptime-kuma</div>
+    <div class="q-option"><span class="q-key">B</span> syncthing</div>
+    <div class="q-option"><span class="q-key">C</span> adguardhome</div>
+    <div class="q-option"><span class="q-key">D</span> jellyfin</div>
+  </div>
+  <div class="q-hint">vote on your phone · pick one</div>
+</div>
+
+<!-- live-question
+id: quiz-oracle-not
+kind: multi
+prompt: Which service does NOT run on the Oracle VMs?
+options:
+  - uptime-kuma
+  - syncthing
+  - adguardhome
+  - jellyfin
+correct: jellyfin
+points: 100
+time_limit_s: 30
+-->
+
+---
+layout: center
+class: "question-slide"
+---
+
+<div class="q-wrap">
+  <div class="eyebrow">quiz 03 <span class="sep">/</span> yes or no</div>
+  <h2 class="q-title">Does this setup run Traefik?</h2>
+  <div class="yesno">
+    <div class="yn">YES</div>
+    <div class="yn">NO</div>
+  </div>
+  <div class="q-hint">vote on your phone</div>
+</div>
+
+<!-- live-question
+id: quiz-traefik
+kind: yesno
+prompt: Does this setup use Traefik?
+points: 100
+time_limit_s: 20
+correct: 1
+-->
+
+---
+layout: poll
+interactive: true
+id: quiz-ingress
+prompt: "What terminates TLS and routes every request?"
+options: ["Traefik", "Caddy", "nginx-proxy-manager", "HAProxy"]
+points: 100
+timeLimit: 25
+correct: 2
+---
+
+<!-- live-question
+id: quiz-ingress
+kind: poll
+prompt: What terminates TLS and routes every request?
+options:
+  - Traefik
+  - Caddy
+  - nginx-proxy-manager
+  - HAProxy
+correct: nginx-proxy-manager
+points: 100
+time_limit_s: 25
+-->
+
+---
+layout: grid2x2
+interactive: true
+id: quiz-start
+prompt: "Where would you start? Effort against impact."
+options:
+  - "High effort · low impact"
+  - "High effort · high impact"
+  - "Low effort · low impact"
+  - "Low effort · high impact"
+axes:
+  x: { label: "Impact", low: "Low", high: "High" }
+  y: { label: "Effort", low: "Low", high: "High" }
+points: 50
+---
+
+<!--
+Quadrants are top-left, top-right, bottom-left, bottom-right.
+Low effort + high impact is the honest answer nobody picks.
+-->
+
+<!-- live-question
+id: quiz-start
+kind: grid2x2
+prompt: Where would you start? Effort against impact.
+options:
+  - High effort · low impact
+  - High effort · high impact
+  - Low effort · low impact
+  - Low effort · high impact
+points: 50
+-->
+
+---
+layout: center
+class: "question-slide"
+---
+
+<div class="q-wrap">
+  <div class="eyebrow">quiz 06 <span class="sep">/</span> ranking</div>
+  <h2 class="q-title">Rank what you'd miss most.</h2>
+  <div class="rank-list">
+    <div class="rank-row"><span class="rank-num">01</span> Backups <span class="rank-role">restic · off-site</span></div>
+    <div class="rank-row"><span class="rank-num">02</span> Photos <span class="rank-role">immich</span></div>
+    <div class="rank-row"><span class="rank-num">03</span> Media <span class="rank-role">jellyfin</span></div>
+    <div class="rank-row"><span class="rank-num">04</span> DNS <span class="rank-role">adguardhome</span></div>
+  </div>
+  <div class="q-hint">drag to reorder on your phone</div>
+</div>
+
+<!-- live-question
+id: quiz-value-rank
+kind: ranking
+prompt: Rank these by what you'd miss most.
+options:
+  - Backups
+  - Photos
+  - Media
+  - DNS
+points: 100
+time_limit_s: 45
+-->
+
+---
+layout: wordcloud
+interactive: true
+id: quiz-one-word
+prompt: "One word for your homelab."
+timeLimit: 45
+---
+
+<!-- live-question
+id: quiz-one-word
+kind: wordcloud
+prompt: One word for your homelab.
+time_limit_s: 45
+-->
+
+---
+layout: nps
+interactive: true
+id: quiz-recommend
+prompt: "How likely are you to recommend self-hosting to a friend?"
+timeLimit: 30
+---
+
+<!-- live-question
+id: quiz-recommend
+kind: nps
+prompt: How likely are you to recommend self-hosting to a friend?
+time_limit_s: 30
+-->
+
+---
+layout: qa
+interactive: true
+id: quiz-ama
+prompt: "Ask me anything about the setup."
+title: "Ask me anything"
+limit: 5
+---
+
+---
+layout: default
+class: "closing-slide"
+---
+
+<div class="closing">
+  <div class="closing-main">
+    <div class="eyebrow">14 <span class="sep">/</span> fin</div>
+    <h2 class="deck-title">Boring wins.</h2>
+    <ul class="lessons">
+      <li class="lesson"><span class="lesson-num">01</span><p><b>One ingress, one SSO gate.</b> Clever routing is a liability you have to debug at midnight.</p></li>
+      <li class="lesson"><span class="lesson-num">02</span><p><b>Snapshots handle mistakes.</b> Backups handle disasters. They are not the same thing.</p></li>
+      <li class="lesson"><span class="lesson-num">03</span><p><b>Small VMs earn their keep.</b> DNS failover and an off-site copy are worth more than another dashboard.</p></li>
+      <li class="lesson"><span class="lesson-num">04</span><p><b>Automate the update loop.</b> Watchtower plus one daily script beats good intentions.</p></li>
+      <li class="lesson"><span class="lesson-num">05</span><p><b>Route alerts somewhere you look.</b> Gotify for the stack, mail for ZFS.</p></li>
+    </ul>
+    <div class="repo-card">
+      <div class="repo-kicker">source</div>
+      <div class="repo-url"><a href="https://github.com/martynvdijke/homelab" target="_blank" rel="noreferrer">github.com/martynvdijke/homelab</a></div>
+      <div class="repo-cmd"><span>$</span> git clone https://github.com/martynvdijke/homelab</div>
+    </div>
+  </div>
+  <aside class="closing-side">
+    <LiveJoin :size="170" />
+    <div class="fineprint">questions stay open<br>scan · ask · heckle</div>
+  </aside>
+</div>
