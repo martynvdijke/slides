@@ -1,3 +1,10 @@
+# [1.28.0](https://github.com/martynvdijke/slides/compare/v1.27.3...v1.28.0) (2026-12-07)
+
+
+### Features
+
+* **notifications:** add Firebase web push ([c62213b](https://github.com/martynvdijke/slides/commit/c62213b5279981008967906d17ea07b3b66c2d19))
+
 ## [1.27.3](https://github.com/martynvdijke/slides/compare/v1.27.2...v1.27.3) (2026-12-07)
 
 ## [1.27.2](https://github.com/martynvdijke/slides/compare/v1.27.1...v1.27.2) (2026-12-05)
