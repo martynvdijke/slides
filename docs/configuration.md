@@ -298,6 +298,40 @@ at `/admin` → Settings.
     and a **Restart required** badge when the saved value differs from the
     running process.
 
+## Browser push notifications (Firebase Cloud Messaging)
+
+Admins can register each browser from **Admin → Settings → Browser push
+notifications**. Registrations are stored in the `fcm_tokens` table against the
+signed-in user; the admin console sends a push when an event is closed and
+after a recap is sent, and the Settings panel has a **Send test** button.
+
+Server-side sending requires a mounted Firebase service-account JSON:
+
+```dotenv
+FCM_ENABLED=true
+FCM_PROJECT_ID=apps-c1341
+FCM_SERVICE_ACCOUNT_FILE=/run/secrets/firebase-service-account.json
+FCM_VAPID_PUBLIC_KEY=<project VAPID public key>
+```
+
+The public Firebase **web** config is served to the browser by the app, so no
+values are baked into the image:
+
+```dotenv
+FCM_WEB_API_KEY=
+FCM_WEB_APP_ID=
+FCM_WEB_STORAGE_BUCKET=apps-c1341.firebasestorage.app
+FCM_WEB_AUTH_DOMAIN=apps-c1341.firebaseapp.com
+FCM_WEB_MESSAGING_SENDER_ID=1042903989286
+FCM_WEB_MEASUREMENT_ID=
+```
+
+`PUBLIC_BASE_URL` is used to build the absolute HTTPS link FCM requires in
+web-push payloads. The service worker is served at `/firebase-messaging-sw.js`
+and the browser SDK is loaded from the pinned Firebase CDN (`13.4.0`). The
+container runs as uid 10001, so the mounted credentials file must be readable
+by that user (a group-readable copy with group 10001 is enough).
+
 ## Storage model
 
 SQLite runs in **WAL mode** with a busy timeout:

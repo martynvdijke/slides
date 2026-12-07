@@ -331,6 +331,7 @@ func AdminUpdateEvent(w http.ResponseWriter, r *http.Request) {
 	BroadcastEvent(id)
 	if s, ok := fields["status"]; ok && s == "closed" {
 		webhook.Notify(ev.Code, "event.closed", map[string]any{"event_code": ev.Code, "event_name": ev.Name, "event_id": ev.ID})
+		NotifyAdminsPush("Event closed", ev.Name+" is closed.", "/admin")
 	}
 }
 

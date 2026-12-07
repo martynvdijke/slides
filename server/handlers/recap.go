@@ -484,6 +484,9 @@ func AdminSendRecap(w http.ResponseWriter, r *http.Request) {
 		out.Results = append(out.Results, recapSendResultDTO{Email: email, OK: true})
 	}
 	writeJSON(w, http.StatusOK, out)
+	if out.Sent > 0 {
+		NotifyAdminsPush("Recap sent", fmt.Sprintf("Recap for %s sent to %d recipient(s).", ev.Name, out.Sent), "/admin")
+	}
 }
 
 // RecapSettingsDTO is the global host recipient list for recaps.

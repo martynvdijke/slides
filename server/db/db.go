@@ -274,6 +274,14 @@ func migrate() error {
 			user_id INTEGER NOT NULL,
 			expires_at DATETIME NOT NULL
 		);
+		CREATE TABLE IF NOT EXISTS fcm_tokens (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			token TEXT UNIQUE NOT NULL,
+			user_agent TEXT NOT NULL DEFAULT '',
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			last_seen DATETIME DEFAULT CURRENT_TIMESTAMP
+		);
 		CREATE TABLE IF NOT EXISTS events (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			code TEXT UNIQUE NOT NULL,
@@ -374,6 +382,9 @@ func migrate() error {
 	}
 	_, err = DB.Exec("INSERT OR IGNORE INTO settings(id) VALUES(1)")
 	if err != nil {
+		return err
+	}
+	if _, err := DB.Exec("CREATE INDEX IF NOT EXISTS idx_fcm_tokens_user ON fcm_tokens(user_id)"); err != nil {
 		return err
 	}
 	// Additive migrations for databases created before these columns existed.
@@ -2947,6 +2958,107 @@ func InvalidateLeaderboard(eventID int64) {
 	lbMu.Lock()
 	delete(lbCache, eventID)
 	lbMu.Unlock()
+}
+
+// ── browser push (FCM) registrations ──
+
+// FCMToken is one browser push registration owned by a user.
+type FCMToken struct {
+	ID        int64
+	UserID    int64
+	Token     string
+	UserAgent string
+	CreatedAt time.Time
+	LastSeen  time.Time
+}
+
+// SaveFCMToken stores or refreshes one registration token for a user.
+func SaveFCMToken(userID int64, token, userAgent string) error {
+	_, err := DB.Exec(`
+		INSERT INTO fcm_tokens (user_id, token, user_agent)
+		VALUES (?, ?, ?)
+		ON CONFLICT(token) DO UPDATE SET
+			user_id = excluded.user_id,
+			user_agent = excluded.user_agent,
+			last_seen = CURRENT_TIMESTAMP`,
+		userID, token, userAgent)
+	return err
+}
+
+// DeleteFCMToken removes one token. userID 0 removes it regardless of owner.
+func DeleteFCMToken(userID int64, token string) (int64, error) {
+	var (
+		res sql.Result
+		err error
+	)
+	if userID > 0 {
+		res, err = DB.Exec("DELETE FROM fcm_tokens WHERE token=? AND user_id=?", token, userID)
+	} else {
+		res, err = DB.Exec("DELETE FROM fcm_tokens WHERE token=?", token)
+	}
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// DeleteFCMTokens removes several stale tokens in one statement.
+func DeleteFCMTokens(tokens []string) (int64, error) {
+	if len(tokens) == 0 {
+		return 0, nil
+	}
+	placeholders := strings.TrimRight(strings.Repeat("?,", len(tokens)), ",")
+	args := make([]any, 0, len(tokens))
+	for _, token := range tokens {
+		args = append(args, token)
+	}
+	res, err := DB.Exec("DELETE FROM fcm_tokens WHERE token IN ("+placeholders+")", args...)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// ListFCMTokens returns registrations for one user, or every registration when
+// userID is 0.
+func ListFCMTokens(userID int64) ([]FCMToken, error) {
+	query := "SELECT id, user_id, token, user_agent, created_at, last_seen FROM fcm_tokens"
+	args := []any{}
+	if userID > 0 {
+		query += " WHERE user_id=?"
+		args = append(args, userID)
+	}
+	query += " ORDER BY last_seen DESC"
+	rows, err := DB.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tokens []FCMToken
+	for rows.Next() {
+		var t FCMToken
+		var created, seen string
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Token, &t.UserAgent, &created, &seen); err != nil {
+			return nil, err
+		}
+		t.CreatedAt, _ = parseTime(created)
+		t.LastSeen, _ = parseTime(seen)
+		tokens = append(tokens, t)
+	}
+	return tokens, rows.Err()
+}
+
+// CountFCMTokens counts registrations for one user, or all when userID is 0.
+func CountFCMTokens(userID int64) (int, error) {
+	var n int
+	var err error
+	if userID > 0 {
+		err = DB.QueryRow("SELECT COUNT(*) FROM fcm_tokens WHERE user_id=?", userID).Scan(&n)
+	} else {
+		err = DB.QueryRow("SELECT COUNT(*) FROM fcm_tokens").Scan(&n)
+	}
+	return n, err
 }
 
 // settings

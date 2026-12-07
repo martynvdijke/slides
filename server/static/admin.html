@@ -447,6 +447,17 @@ details[open] .chev{transform:rotate(180deg)}
         </div>
       </div>
 
+      <div class="glass card-pad mt-4" id="push-card">
+        <h3 class="section-title">Browser push notifications <span class="pill" id="push-state">Not registered</span></h3>
+        <p class="text-[#9AA0B8] text-[0.85rem] mt-1">Receive event updates through Firebase Cloud Messaging, even when this tab is closed. Each browser registers separately and the registration is tied to your account.</p>
+        <div class="inline gap-2 mt-3">
+          <button class="btn btn-primary btn-small" type="button" id="btn-push-enable">Enable on this device</button>
+          <button class="btn btn-ghost btn-small hidden" type="button" id="btn-push-disable">Disable on this device</button>
+          <button class="btn btn-ghost btn-small" type="button" id="btn-push-test" disabled>Send test</button>
+          <span id="push-detail" class="text-[#9AA0B8] text-[0.85rem]"></span>
+        </div>
+      </div>
+
       <div class="glass card-pad mt-4">
         <h3 class="section-title">Email (SMTP)</h3>
         <p class="text-[#9AA0B8] text-[0.85rem] mt-1">Used for password resets. SMTP_* environment variables override these values.</p>
@@ -584,5 +595,6 @@ details[open] .chev{transform:rotate(180deg)}
 
 <div id="toast-root" aria-live="polite" aria-atomic="true"></div>
 <script src="/admin.js"></script>
+<script type="module" src="/push.js"></script>
 </body>
 </html>

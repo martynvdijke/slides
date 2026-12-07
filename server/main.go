@@ -153,6 +153,10 @@ func main() {
 	adminMux.HandleFunc("POST /api/admin/events/{id}/recap/send", handlers.AdminSendRecap)
 	adminMux.HandleFunc("GET /api/admin/stats", handlers.AdminGetStats)
 	adminMux.HandleFunc("GET /api/admin/events/{id}/stats", handlers.AdminGetEventStats)
+	adminMux.HandleFunc("GET /api/admin/push/status", handlers.AdminGetPushStatus)
+	adminMux.HandleFunc("POST /api/admin/push/register", handlers.AdminRegisterPushToken)
+	adminMux.HandleFunc("POST /api/admin/push/unregister", handlers.AdminUnregisterPushToken)
+	adminMux.HandleFunc("POST /api/admin/push/test", handlers.AdminTestPush)
 	adminMux.HandleFunc("GET /api/admin/settings/analytics", handlers.AdminGetAnalyticsSettings)
 	adminMux.HandleFunc("PUT /api/admin/settings/analytics", handlers.AdminUpdateAnalyticsSettings)
 	adminMux.HandleFunc("GET /api/admin/settings/branding", handlers.AdminGetBranding)
@@ -222,6 +226,9 @@ func main() {
 		http.ServeContent(w, r, "index.html", mod, f)
 	})
 	mux.HandleFunc("GET /reset", page("reset.html"))
+	// FCM requires the service worker at the origin root. It is generated from
+	// the embedded template so the public web config comes from the runtime env.
+	mux.HandleFunc("GET /firebase-messaging-sw.js", handlers.PushServiceWorker(staticFiles))
 	// Public results page: served noindex, code is read client-side.
 	mux.HandleFunc("GET /results/{code}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Robots-Tag", "noindex")
@@ -229,7 +236,7 @@ func main() {
 		staticHandler.ServeHTTP(w, r)
 	})
 	// SPA assets live at the site root, next to the built decks.
-	for _, asset := range []string{"app.js", "admin.js", "live.js", "join.js", "reset.js", "results.js", "tailwind.css", "tokens.css", "logo.svg"} {
+	for _, asset := range []string{"app.js", "admin.js", "live.js", "join.js", "reset.js", "results.js", "push.js", "tailwind.css", "tokens.css", "logo.svg"} {
 		mux.HandleFunc("GET /"+asset, page(asset))
 	}
 
