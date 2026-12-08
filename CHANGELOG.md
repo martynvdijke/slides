@@ -1,3 +1,10 @@
+## [1.28.1](https://github.com/martynvdijke/slides/compare/v1.28.0...v1.28.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#44](https://github.com/martynvdijke/slides/issues/44)) ([f100467](https://github.com/martynvdijke/slides/commit/f100467b112409579c443b7dbb6237ff15fb1cec))
+
 # [1.28.0](https://github.com/martynvdijke/slides/compare/v1.27.3...v1.28.0) (2026-12-07)
 
 
