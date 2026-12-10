@@ -1,3 +1,10 @@
+# [1.29.0](https://github.com/martynvdijke/slides/compare/v1.28.2...v1.29.0) (2026-12-10)
+
+
+### Features
+
+* **homelab:** give the vibecoded section real icons and live screenshots ([98c33ac](https://github.com/martynvdijke/slides/commit/98c33ace77aeb229ad2d2c6ab267bcb2acbf9332))
+
 ## [1.28.2](https://github.com/martynvdijke/slides/compare/v1.28.1...v1.28.2) (2026-12-10)
 
 
