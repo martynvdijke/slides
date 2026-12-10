@@ -1,3 +1,10 @@
+## [1.29.1](https://github.com/martynvdijke/slides/compare/v1.29.0...v1.29.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* update slides ([35ef1c0](https://github.com/martynvdijke/slides/commit/35ef1c0e7921efce18030f293cd0852a837f396f))
+
 # [1.29.0](https://github.com/martynvdijke/slides/compare/v1.28.2...v1.29.0) (2026-12-10)
 
 
