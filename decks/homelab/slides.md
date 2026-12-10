@@ -665,25 +665,37 @@ layout: default
 </div>
 
 <div class="vc-thesis">
-  <div>
+  <div class="vc-col">
     <p class="vc-lede"><b>Seventeen services I built instead of buying.</b> Almost all are Go + SQLite single binaries, most were built with AI agents, and each is small enough to ship in a weekend.</p>
     <div class="vc-stats">
       <div class="vc-stat"><b>17</b><span>self-built services</span></div>
-      <div class="vc-stat"><b>13</b><span>Go + SQLite</span></div>
+      <div class="vc-stat"><b>14</b><span>Go + SQLite</span></div>
       <div class="vc-stat"><b>~1</b><span>weekend each</span></div>
     </div>
     <div class="vc-agents">
-      <p>The loop: write the spec in <code>openspec/</code>, set the rules in <code>AGENTS.md</code>, point <code>.opencode/</code> at it, then ship the image.</p>
+      <div class="vc-kicker">the loop</div>
+      <div class="vc-flow">
+        <span class="vc-step"><b>spec</b><i>openspec/</i></span>
+        <span class="vc-arr">→</span>
+        <span class="vc-step"><b>rules</b><i>AGENTS.md</i></span>
+        <span class="vc-arr">→</span>
+        <span class="vc-step"><b>agent</b><i>.opencode/</i></span>
+        <span class="vc-arr">→</span>
+        <span class="vc-step is-end"><b>image</b><i>ghcr.io</i></span>
+      </div>
     </div>
-    <div class="vc-dist">
+    <div class="vc-panel">
       <div class="vc-dist-head"><span>stack split</span><span>16 deployed</span></div>
-      <div class="vc-bar-row"><span class="vc-bar-label">go</span><div class="vc-bar"><i style="width:81.25%"></i></div><span class="vc-bar-n">13</span></div>
-      <div class="vc-bar-row"><span class="vc-bar-label">vue</span><div class="vc-bar"><i style="width:6.25%"></i></div><span class="vc-bar-n">1</span></div>
-      <div class="vc-bar-row"><span class="vc-bar-label">python</span><div class="vc-bar"><i style="width:6.25%"></i></div><span class="vc-bar-n">1</span></div>
-      <div class="vc-bar-row"><span class="vc-bar-label">hugo</span><div class="vc-bar"><i style="width:6.25%"></i></div><span class="vc-bar-n">1</span></div>
+      <div class="vc-bars">
+        <div class="vc-bar-row"><span class="vc-bar-label">go</span><div class="vc-bar"><i style="width:81.25%"></i></div><span class="vc-bar-n">13</span></div>
+        <div class="vc-bar-row"><span class="vc-bar-label">vue</span><div class="vc-bar"><i style="width:6.25%"></i></div><span class="vc-bar-n">1</span></div>
+        <div class="vc-bar-row"><span class="vc-bar-label">python</span><div class="vc-bar"><i style="width:6.25%"></i></div><span class="vc-bar-n">1</span></div>
+        <div class="vc-bar-row"><span class="vc-bar-label">hugo</span><div class="vc-bar"><i style="width:6.25%"></i></div><span class="vc-bar-n">1</span></div>
+      </div>
+      <div class="vc-panel-foot">13 of 16 deployed are Go</div>
     </div>
   </div>
-  <aside class="vc-manifest">
+  <aside class="vc-manifest vc-col">
     <div class="vc-manifest-title">on the shelf</div>
     <div class="vc-list">
       <span>sodapop</span><span>villum</span><span>heat</span><span>ledit</span>
@@ -692,8 +704,17 @@ layout: default
       <span>listsync</span><span>vandyke</span><span>datey</span><span>vandijke.xyz</span>
       <span>meetup</span>
     </div>
-    <div class="vc-agents">
-      <p>Deployed as <code>ghcr.io/martynvdijke/*:latest</code>, except <code>meetup</code> — built, not deployed.</p>
+    <div class="vc-panel">
+      <div class="vc-dist-head"><span>how it ships</span><span>one template</span></div>
+      <div class="vc-ships">
+        <div class="vc-ship"><b>binary</b><span>Go, frontend embedded</span></div>
+        <div class="vc-ship"><b>database</b><span>one SQLite file</span></div>
+        <div class="vc-ship"><b>login</b><span>Authelia OIDC</span></div>
+        <div class="vc-ship"><b>registry</b><span>ghcr.io/martynvdijke/&#42;:latest</span></div>
+        <div class="vc-ship"><b>updates</b><span>watchtower pulls the next image</span></div>
+        <div class="vc-ship"><b>deployed</b><span>16 of 17 · meetup is built only</span></div>
+      </div>
+      <div class="vc-panel-foot">live at &lt;app&gt;.vandijke.xyz</div>
     </div>
   </aside>
 </div>
@@ -704,67 +725,103 @@ layout: default
 
 <div class="slide-head">
   <div class="eyebrow">11 <span class="sep">/</span> self-built</div>
-  <h2 class="deck-title">Nine from the shelf.</h2>
+  <h2 class="deck-title">Ten from the shelf.</h2>
 </div>
 
-<div class="vc-grid">
-  <article class="vc-card">
-    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">01</span></div>
-    <h3>Sodapop</h3>
-    <p class="vc-hook">Untappd for soda: barcode scans, ratings, taste-twin recs, share cards.</p>
+<div class="vc-cat">
+  <a class="vc-app" href="https://sodapop.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>sodapop.vandijke.xyz</span></div>
+      <img src="/apps/shots/sodapop.webp" alt="Sodapop catalogue page">
+    </div>
+    <div class="vc-app-head"><img class="vc-icon" src="/apps/sodapop.png" alt=""><h3>Sodapop</h3></div>
+    <p class="vc-hook">Untappd for soda: scan a can, log where you found it, rate it in quarter-stars.</p>
     <div class="vc-stack">Go · Ent/SQLite · TS PWA · Flutter</div>
-  </article>
-  <article class="vc-card">
-    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">02</span></div>
-    <h3>Villum</h3>
-    <p class="vc-hook">D&amp;D 5e campaigns and characters: spell slots, rests, AI content.</p>
-    <div class="vc-stack">Go/Gin · Vite/TS · SQLite FTS5</div>
-  </article>
-  <article class="vc-card">
-    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">03</span></div>
-    <h3>Heat</h3>
-    <p class="vc-hook">Digital side-along for Heat: races, championships, board-photo track extraction.</p>
+  </a>
+  <a class="vc-app" href="https://heat.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>heat.vandijke.xyz</span></div>
+      <img src="/apps/shots/heat.webp" alt="Heat championship dashboard">
+    </div>
+    <div class="vc-app-head"><img class="vc-icon" src="/apps/heat.svg" alt=""><h3>Heat</h3></div>
+    <p class="vc-hook">Digital side-along for Heat: Pedal to the Metal — live championship dashboards.</p>
     <div class="vc-stack">Go · TS/Bootstrap · SQLite · WS</div>
-  </article>
-  <article class="vc-card">
-    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">04</span></div>
-    <h3>LEDit</h3>
-    <p class="vc-hook">Rotating F1, weather, crypto, *arr and RSS feed pushed to physical LED matrices.</p>
-    <div class="vc-stack">Go/Gin · Vite TS · WebSocket</div>
-  </article>
-  <article class="vc-card">
-    <div class="vc-card-top"><img class="vc-icon" src="/icons/immich.svg" alt=""><span class="vc-num">05</span></div>
-    <h3>Immich Swipe</h3>
-    <p class="vc-hook">Tinder-style Immich triage: swipe keep or trash, undo, album hotkeys.</p>
-    <div class="vc-stack">Vue 3 · TS · Vite PWA</div>
-  </article>
-  <article class="vc-card">
-    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">06</span></div>
-    <h3>Traces</h3>
-    <p class="vc-hook">“Spotify Wrapped” for your own life: timeline, memories, media, analytics.</p>
-    <div class="vc-stack">Go · TypeScript · SQLite</div>
-  </article>
-  <article class="vc-card">
-    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">07</span></div>
-    <h3>GitLens</h3>
-    <p class="vc-hook">One dashboard for every repo: commits, CI, PRs, DORA, bulk Renovate.</p>
-    <div class="vc-stack">Go/Gin · HTMX · WebSocket</div>
-  </article>
-  <article class="vc-card">
-    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">08</span></div>
-    <h3>Synapse</h3>
-    <p class="vc-hook">Reads compose and NPM hosts, wires services into Uptime Kuma and Authelia.</p>
-    <div class="vc-stack">Go/Gin · SQLite</div>
-  </article>
-  <article class="vc-card">
-    <div class="vc-card-top"><img class="vc-icon" src="/icons/vibecoded.svg" alt=""><span class="vc-num">09</span></div>
-    <h3>The Shelf</h3>
-    <p class="vc-hook">Board-game collection, play log, BGG sync, shelf of shame, teach sheets.</p>
+  </a>
+  <a class="vc-app" href="https://gitlens.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>gitlens.vandijke.xyz</span></div>
+      <img src="/apps/shots/gitlens.webp" alt="GitLens repository dashboard">
+    </div>
+    <div class="vc-app-head"><img class="vc-icon" src="/apps/gitlens.svg" alt=""><h3>GitLens</h3></div>
+    <p class="vc-hook">Every repository at a glance: commits, releases, workflow status, DORA metrics.</p>
+    <div class="vc-stack">Go/Gin · HTMX · WS</div>
+  </a>
+  <a class="vc-app" href="https://sandwitches.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>sandwitches.vandijke.xyz</span></div>
+      <img src="/apps/shots/sandwitches.webp" alt="Sandwitches recipe index">
+    </div>
+    <div class="vc-app-head"><img class="vc-icon" src="/apps/sandwitches.svg" alt=""><h3>Sandwitches</h3></div>
+    <p class="vc-hook">Sandwich recipe platform with a TRMNL e-ink display.</p>
+    <div class="vc-stack">Go/Gin · HTMX · BeerCSS</div>
+  </a>
+  <a class="vc-app" href="https://board-games.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>board-games.vandijke.xyz</span></div>
+      <img src="/apps/shots/the-shelf.webp" alt="The Shelf board game collection">
+    </div>
+    <div class="vc-app-head"><img class="vc-icon" src="/apps/the-shelf.svg" alt=""><h3>The Shelf</h3></div>
+    <p class="vc-hook">A quiet home for the board games you own and the plays you remember.</p>
     <div class="vc-stack">Go · server HTML · TS · SQLite</div>
-  </article>
+  </a>
+  <a class="vc-app" href="https://immich-swipe.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>immich-swipe.vandijke.xyz</span></div>
+      <img src="/apps/shots/immich-swipe.webp" alt="Immich Swipe sign-in page">
+    </div>
+    <div class="vc-app-head"><img class="vc-icon" src="/apps/immich-swipe.svg" alt=""><h3>Immich Swipe</h3></div>
+    <p class="vc-hook">Swipe-review your Immich library: right = keep, left = trash.</p>
+    <div class="vc-stack">Vue 3 · TS · Vite PWA</div>
+  </a>
+  <a class="vc-app" href="https://taskmaster.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>taskmaster.vandijke.xyz</span></div>
+      <img src="/apps/shots/taskmaster.webp" alt="Taskmaster points table">
+    </div>
+    <div class="vc-app-head"><svg class="vc-icon" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="15" text-anchor="middle" fill="var(--muted)" style="font-family:var(--font-mono);font-size:7.5px;font-weight:500;letter-spacing:.04em">TM</text></svg><h3>Taskmaster</h3></div>
+    <p class="vc-hook">The Taskmaster points table: episode scores for people and teams.</p>
+    <div class="vc-stack">Go · vanilla JS · SQLite</div>
+  </a>
+  <a class="vc-app" href="https://traces.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>traces.vandijke.xyz</span></div>
+      <img src="/apps/shots/traces.webp" alt="Traces year in review">
+    </div>
+    <div class="vc-app-head"><img class="vc-icon" src="/apps/traces.svg" alt=""><h3>Traces</h3></div>
+    <p class="vc-hook">Your year in review: timeline, memories, media and analytics.</p>
+    <div class="vc-stack">Go · TS · SQLite</div>
+  </a>
+  <a class="vc-app" href="https://vandyke.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>vandyke.vandijke.xyz</span></div>
+      <img src="/apps/shots/vandyke.webp" alt="Vandyke ledger home page">
+    </div>
+    <div class="vc-app-head"><img class="vc-icon" src="/apps/vandyke.png" alt=""><h3>Vandyke</h3></div>
+    <p class="vc-hook">The LANCo misspelling ledger.</p>
+    <div class="vc-stack">Go · HTMX · SQLite</div>
+  </a>
+  <a class="vc-app" href="https://redchef.vandijke.xyz" target="_blank" rel="noopener">
+    <div class="vc-shot">
+      <div class="vc-chrome"><i></i><i></i><i></i><span>redchef.vandijke.xyz</span></div>
+      <img src="/apps/shots/redchef.webp" alt="Red Copper Chef fan page">
+    </div>
+    <div class="vc-app-head"><img class="vc-icon" src="/apps/redchef.svg" alt=""><h3>Redchef</h3></div>
+    <p class="vc-hook">The Red Copper Chef official fan page (yes, really).</p>
+    <div class="vc-stack">Go · HTMX · SQLite</div>
+  </a>
 </div>
 
-<div class="vc-also"><b>also:</b> taskmaster · sandwitches · redchef · listsync · vandyke · datey · vandijke.xyz</div>
+<div class="vc-note">screenshots of the live instance; most are SSO-gated, so no live embeds</div>
 
 ---
 layout: default
@@ -772,6 +829,83 @@ layout: default
 
 <div class="slide-head">
   <div class="eyebrow">12 <span class="sep">/</span> self-built</div>
+  <h2 class="deck-title">The other seven.</h2>
+  <p class="deck-sub">Three sit behind a login wall; the rest have nothing worth a screenshot.</p>
+</div>
+
+<div class="vc-rows">
+  <a class="vc-row" href="https://dnd.vandijke.xyz" target="_blank" rel="noopener">
+    <img class="vc-icon" src="/apps/villum.png" alt="">
+    <div class="vc-row-body">
+      <div class="vc-row-head"><h3>Villum</h3><span class="vc-host">dnd.vandijke.xyz</span></div>
+      <p class="vc-hook">D&amp;D/TTRPG campaign manager: characters, combat tools, campaign tracking.</p>
+      <div class="vc-stack">Go/Gin · Vite/TS · SQLite FTS5</div>
+    </div>
+  </a>
+  <a class="vc-row" href="https://ledit.vandijke.xyz" target="_blank" rel="noopener">
+    <img class="vc-icon" src="/apps/ledit.png" alt="">
+    <div class="vc-row-body">
+      <div class="vc-row-head"><h3>LEDit</h3><span class="vc-host">ledit.vandijke.xyz</span></div>
+      <p class="vc-hook">Cycles F1, weather, crypto, &#42;arr and RSS into physical LED matrices over WebSocket.</p>
+      <div class="vc-stack">Go/Gin · Vite TS</div>
+    </div>
+  </a>
+  <a class="vc-row" href="https://listsync.vandijke.xyz" target="_blank" rel="noopener">
+    <svg class="vc-icon" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="15" text-anchor="middle" fill="var(--muted)" style="font-family:var(--font-mono);font-size:7.5px;font-weight:500;letter-spacing:.04em">LS</text></svg>
+    <div class="vc-row-body">
+      <div class="vc-row-head"><h3>ListSync</h3><span class="vc-host">listsync.vandijke.xyz</span></div>
+      <p class="vc-hook">Syncs IMDb, Trakt and Letterboxd watchlists into Seerr.</p>
+      <div class="vc-stack">Python · FastAPI</div>
+    </div>
+  </a>
+  <a class="vc-row" href="https://datey.vandijke.xyz" target="_blank" rel="noopener">
+    <img class="vc-icon" src="/apps/datey.png" alt="">
+    <div class="vc-row-body">
+      <div class="vc-row-head"><h3>Datey</h3><span class="vc-host">datey.vandijke.xyz</span></div>
+      <p class="vc-hook">Important-date reminders over email, Gotify, ntfy and Telegram.</p>
+      <div class="vc-stack">Go · SQLite</div>
+    </div>
+  </a>
+  <a class="vc-row" href="https://synapse.vandijke.xyz" target="_blank" rel="noopener">
+    <svg class="vc-icon" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="15" text-anchor="middle" fill="var(--muted)" style="font-family:var(--font-mono);font-size:7.5px;font-weight:500;letter-spacing:.04em">SY</text></svg>
+    <div class="vc-row-body">
+      <div class="vc-row-head"><h3>Synapse</h3><span class="vc-host">synapse.vandijke.xyz</span></div>
+      <p class="vc-hook">Reads your compose files and NPM hosts, then wires every service into Uptime Kuma.</p>
+      <div class="vc-stack">Go/Gin · SQLite</div>
+    </div>
+  </a>
+  <a class="vc-row" href="https://vandijke.xyz" target="_blank" rel="noopener">
+    <img class="vc-icon" src="/apps/vandijke.png" alt="">
+    <div class="vc-row-body">
+      <div class="vc-row-head"><h3>vandijke.xyz</h3><span class="vc-host">vandijke.xyz</span></div>
+      <p class="vc-hook">Personal site and blog.</p>
+      <div class="vc-stack">Hugo</div>
+    </div>
+  </a>
+  <div class="vc-row is-off">
+    <svg class="vc-icon" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="15" text-anchor="middle" fill="var(--muted)" style="font-family:var(--font-mono);font-size:7.5px;font-weight:500;letter-spacing:.04em">MT</text></svg>
+    <div class="vc-row-body">
+      <div class="vc-row-head"><h3>Meetup</h3><span class="vc-host">not deployed</span></div>
+      <p class="vc-hook">QR-joined live polls, ranking, Q&amp;A and word clouds for talks. One Go binary.</p>
+      <div class="vc-stack">Go · vanilla JS · SQLite</div>
+    </div>
+  </div>
+  <aside class="vc-row vc-row-note">
+    <div class="vc-row-body">
+      <div class="vc-row-head"><h3>behind authelia</h3><span class="vc-host">OIDC</span></div>
+      <p class="vc-hook">Villum, ListSync and Datey sign in through Authelia, so they open on a login wall. That is why they get an icon and not a screenshot.</p>
+      <div class="vc-stack">authelia · single sign-on</div>
+    </div>
+  </aside>
+</div>
+
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">13 <span class="sep">/</span> self-built</div>
   <h2 class="deck-title">One binary, one database, one deploy.</h2>
 </div>
 
@@ -832,7 +966,7 @@ layout: default
   <div class="vc-deploy-step"><span>04</span><b>deathstar</b><i>runs</i></div>
 </div>
 
-<div class="vc-undeployed">also built, not deployed · <b>meetup</b> (single Go binary, QR live polls/Q&amp;A) · <b>trmnl plugins</b> · <b>renovate operator</b> · <b>grimmealie</b> · <b>materialistic</b></div>
+<div class="vc-undeployed">also built, not deployed · <b>trmnl plugins</b> · <b>renovate operator</b> · <b>grimmealie</b> · <b>materialistic</b></div>
 
 ---
 layout: center
@@ -840,7 +974,7 @@ class: "quiz-divider"
 ---
 
 <div class="quiz-intro">
-  <div class="eyebrow">13 <span class="sep">/</span> live</div>
+  <div class="eyebrow">14 <span class="sep">/</span> live</div>
   <h2 class="quiz-title">Your turn.</h2>
   <p class="quiz-sub">Nine questions, eight formats. Scan once and the deck follows along.</p>
   <LiveJoin :size="180" />
@@ -1070,7 +1204,7 @@ class: "closing-slide"
 
 <div class="closing">
   <div class="closing-main">
-    <div class="eyebrow">14 <span class="sep">/</span> fin</div>
+    <div class="eyebrow">15 <span class="sep">/</span> fin</div>
     <h2 class="deck-title">Boring wins.</h2>
     <ul class="lessons">
       <li class="lesson"><span class="lesson-num">01</span><p><b>One ingress, one SSO gate.</b> Clever routing is a liability you have to debug at midnight.</p></li>
