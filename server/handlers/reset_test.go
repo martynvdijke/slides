@@ -153,3 +153,21 @@ func TestForgotEnumerationSafe(t *testing.T) {
 		t.Fatalf("should be 200 got %d", w.Code)
 	}
 }
+
+func TestBaseURLPrefersConfiguredOriginThenRequest(t *testing.T) {
+	t.Setenv("PUBLIC_BASE_URL", "")
+	r := httptest.NewRequest("GET", "http://join.example:6270/api/events/demo/qr.png", nil)
+	if got := baseURL(r); got != "http://join.example:6270" {
+		t.Fatalf("request host fallback = %q, want http://join.example:6270", got)
+	}
+
+	r.Header.Set("X-Forwarded-Proto", "https")
+	if got := baseURL(r); got != "https://join.example:6270" {
+		t.Fatalf("forwarded proto = %q, want https://join.example:6270", got)
+	}
+
+	t.Setenv("PUBLIC_BASE_URL", "https://slides.example.com/")
+	if got := baseURL(r); got != "https://slides.example.com" {
+		t.Fatalf("PUBLIC_BASE_URL = %q, want https://slides.example.com", got)
+	}
+}

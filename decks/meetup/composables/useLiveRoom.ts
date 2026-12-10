@@ -512,6 +512,31 @@ export async function resolveRoom(base: string, room: string): Promise<LiveEvent
   }
 }
 
+// resolveDeckEvent reads the deck's own build manifest (questions.json) for
+// its event_code. The server seeds that event from the same manifest, so a
+// self-hosted deck joins without baking VITE_EVENT_CODE into the build.
+// Static exports and decks without seeded questions resolve to ''.
+let deckManifestPromise: Promise<string> | null = null
+function resolveDeckEvent(): Promise<string> {
+  if (deckManifestPromise) return deckManifestPromise
+  let url = 'questions.json'
+  try {
+    const base = String((import.meta as any).env?.BASE_URL || '/')
+    url = base.replace(/\/?$/, '/') + 'questions.json'
+  } catch {}
+  deckManifestPromise = fetch(url, { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (!j || typeof j.event_code !== 'string' || !j.event_code) return ''
+      // A manifest with no questions has no seeded event (the server skips
+      // empty decks), so don't point the join card at a missing event.
+      if (!Array.isArray(j.questions) || j.questions.length === 0) return ''
+      return j.event_code
+    })
+    .catch(() => '')
+  return deckManifestPromise
+}
+
 export function useLiveRoom(options: {
   event?: Value<string>
   room?: Value<string>
@@ -535,21 +560,33 @@ export function useLiveRoom(options: {
       return
     }
     const room = explicitRoom.value
-    if (!room) {
+    if (room) {
+      let active = true
+      resolveError.value = false
+      resolveRoom(baseUrl.value, room).then((ev) => {
+        if (!active) return
+        if (ev) {
+          resolvedCode.value = ev.code
+        } else {
+          resolvedCode.value = ''
+          resolveError.value = true
+        }
+      })
+      return () => { active = false }
+    }
+    // No explicit address: in a live build the deck's questions.json names the
+    // event the server seeded from it. A static export has no backend to join.
+    if (env('VITE_STATIC_EXPORT')) {
       resolvedCode.value = ''
       resolveError.value = false
       return
     }
     let active = true
     resolveError.value = false
-    resolveRoom(baseUrl.value, room).then((ev) => {
+    resolveDeckEvent().then((code) => {
       if (!active) return
-      if (ev) {
-        resolvedCode.value = ev.code
-      } else {
-        resolvedCode.value = ''
-        resolveError.value = true
-      }
+      resolvedCode.value = code
+      resolveError.value = !code
     })
     return () => { active = false }
   })

@@ -156,7 +156,10 @@ Address resolution, most specific first:
 
 1. **Prop** — `room="AB2C3"` (short code) or `event="my-event-code"` (stable code).
 2. **Environment** — `VITE_ROOM_CODE` / `VITE_EVENT_CODE` baked in at build time.
-3. **Hint** — with nothing configured, components render a visible
+3. **Deck manifest** — the built deck's own `questions.json` `event_code`, which
+   the server also uses to seed the event. This makes a self-hosted deck connect
+   with no build-time event variable.
+4. **Hint** — with nothing configured, components render a visible
    "not configured" hint instead of a broken QR code.
 
 The server URL is the `base` prop, then `VITE_LIVE_BASE_URL`, then same-origin

@@ -28,7 +28,7 @@ const props = withDefaults(defineProps<{
   fab: false,
 })
 
-const { event: liveEvent, active, configured, leaderboard, roomCode, code, staticMode, sendSlide } = useLiveRoom({
+const { event: liveEvent, active, configured, connected, leaderboard, roomCode, code, staticMode, sendSlide } = useLiveRoom({
   event: props.event,
   room: props.room,
   base: props.base,
@@ -377,17 +377,22 @@ let lastSlideKey = ''
 let slidevNav: any = null
 let deckQuestionsByIndex: Record<number, string> = {}
 let deckQuestionsFetched = false
+function deckQuestionsUrl(): string {
+  try {
+    const base = String((import.meta as any).env?.BASE_URL || '/')
+    return base.replace(/\/?$/, '/') + 'questions.json'
+  } catch {
+    return 'questions.json'
+  }
+}
+
 function ensureDeckQuestions() {
   if (deckQuestionsFetched) return
   deckQuestionsFetched = true
   try {
-    const p = (typeof location !== 'undefined' ? location.pathname : '') || ''
-    let base = ''
-    if (p.includes('/feature-test')) base = '/feature-test/questions.json'
-    else if (p.includes('/meetup')) base = '/meetup/questions.json'
-    else if (p.includes('/opencode')) base = '/opencode/questions.json'
-    else base = '/feature-test/questions.json'
-    fetch(base, { cache: 'no-store' }).then(r=>r.ok?r.json():null).then(j=>{
+    // The manifest lives next to the built deck, so this works for every deck
+    // (homelab, meetup, feature-test, …) without a hardcoded path table.
+    fetch(deckQuestionsUrl(), { cache: 'no-store' }).then(r=>r.ok?r.json():null).then(j=>{
       const qs = Array.isArray((j as any)?.questions) ? (j as any).questions : []
       for (const q of qs) if (typeof q.slide_index === 'number' && typeof q.id === 'string') deckQuestionsByIndex[q.slide_index]=q.id
     }).catch(()=>{})
@@ -439,7 +444,7 @@ function getSlideSnapshot(): { index: number; total: number; title: string; id: 
 }
 
 function maybeSendSlide() {
-  if (!authed.value || staticMode.value || !configured.value) return
+  if (!authed.value || staticMode.value || !configured.value || !connected.value) return
   if (!autoActivate.value) return
   const snap = getSlideSnapshot()
   if (!snap) return
@@ -484,6 +489,7 @@ function stopSlideWatcher() {
 }
 
 watch(authed, (v) => { if (v) maybeSendSlide() })
+watch(connected, (v) => { if (v) maybeSendSlide() })
 watch(open, (v) => { if (v && authed.value) maybeSendSlide() })
 
 async function revealActive() {
