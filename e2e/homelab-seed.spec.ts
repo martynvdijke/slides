@@ -33,7 +33,7 @@ test.describe('homelab deck seeded defaults', () => {
     expect(errors, `page errors: ${errors.join('; ')}`).toEqual([])
   })
 
-  test('landing on a question slide auto-activates it for the audience', async ({ page }) => {
+  test('landing on a question slide auto-activates it for the audience', async ({ page, request }) => {
     // Authenticate the browser context: the presenter panel only broadcasts
     // slide changes while signed in, matching how the deck is presented.
     await login(page.context().request)
@@ -45,12 +45,23 @@ test.describe('homelab deck seeded defaults', () => {
       return body.active_question?.prompt ?? ''
     }
 
+    // Slide numbers shift whenever the deck is edited, so read them from the
+    // same manifest the deck itself uses.
+    const manifestRes = await request.get('/homelab/questions.json')
+    expect(manifestRes.ok()).toBeTruthy()
+    const manifest = await manifestRes.json()
+    const slideFor = (id: string): number => {
+      const q = manifest.questions.find((item: { id: string }) => item.id === id)
+      expect(q, `question ${id} must be in the deck manifest`).toBeTruthy()
+      return q.slide_index
+    }
+
     // Layout slide with a frontmatter id.
-    await page.goto('/homelab/#/17')
+    await page.goto(`/homelab/#/${slideFor('quiz-containers')}`)
     await expect.poll(activePrompt, { timeout: 15_000 }).toContain('How many containers run on deathstar?')
 
     // Plain question slide: the id comes from questions.json, not frontmatter.
-    await page.goto('/homelab/#/18')
+    await page.goto(`/homelab/#/${slideFor('quiz-oracle-not')}`)
     await expect.poll(activePrompt, { timeout: 15_000 }).toContain('Which service does NOT run on the Oracle VMs?')
   })
 })
