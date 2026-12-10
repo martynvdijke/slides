@@ -495,12 +495,7 @@ func EventQR(w http.ResponseWriter, r *http.Request) {
 		writeLookupFailureMessage(w, err, "event not found")
 		return
 	}
-	base := os.Getenv("PUBLIC_BASE_URL")
-	if base == "" {
-		base = "http://localhost:6270"
-	}
-	base = strings.TrimRight(base, "/")
-	payload := base + "/e/" + ev.Code
+	payload := baseURL(r) + "/e/" + ev.Code
 	png, err := qr.PNG(payload, 512)
 	if err != nil {
 		jsonError(w, "could not generate qr", http.StatusInternalServerError)

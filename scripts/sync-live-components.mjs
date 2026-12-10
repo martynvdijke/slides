@@ -15,7 +15,7 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const CANONICAL_DIR = 'templates/deck'
 
 // Decks that carry a physical copy of every shared file.
-export const TARGET_DIRS = ['decks/meetup', 'decks/feature-test']
+export const TARGET_DIRS = ['decks/meetup', 'decks/feature-test', 'decks/homelab']
 
 // Files that are byte-identical in all three trees. Only add a file once every
 // deck carries it; per-deck files (slides.md, layouts/, package.json, ...) are
