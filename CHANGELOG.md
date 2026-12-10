@@ -1,3 +1,10 @@
+## [1.29.2](https://github.com/martynvdijke/slides/compare/v1.29.1...v1.29.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **live:** restore homelab QR and slide question activation ([#47](https://github.com/martynvdijke/slides/issues/47)) ([dd0cd44](https://github.com/martynvdijke/slides/commit/dd0cd44ecbd05c25e1db11595a424c8b2bfe7427))
+
 ## [1.29.1](https://github.com/martynvdijke/slides/compare/v1.29.0...v1.29.1) (2026-12-10)
 
 
