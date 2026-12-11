@@ -1,3 +1,10 @@
+## [1.29.3](https://github.com/martynvdijke/slides/compare/v1.29.2...v1.29.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#49](https://github.com/martynvdijke/slides/issues/49)) ([4d87f33](https://github.com/martynvdijke/slides/commit/4d87f33323ec8b429856440e0483fa1027a10054))
+
 ## [1.29.2](https://github.com/martynvdijke/slides/compare/v1.29.1...v1.29.2) (2026-12-10)
 
 
