@@ -124,11 +124,11 @@ func TestScoringHTTPFlow(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("answer = %d (%v)", code, ans)
 	}
-	if ok, _ := ans["is_correct"].(bool); !ok {
-		t.Fatalf("correct answer is_correct = %v, want true (%v)", ans["is_correct"], ans)
+	if _, ok := ans["is_correct"]; ok {
+		t.Fatalf("audience answer leaked is_correct: %v", ans)
 	}
-	if pts, _ := ans["points_awarded"].(float64); pts <= 0 {
-		t.Fatalf("correct answer points_awarded = %v, want >0", ans["points_awarded"])
+	if _, ok := ans["points_awarded"]; ok {
+		t.Fatalf("audience answer leaked points_awarded: %v", ans)
 	}
 	if tp, _ := ans["total_points"].(float64); tp <= 0 {
 		t.Fatalf("correct answer total_points = %v, want >0", ans["total_points"])

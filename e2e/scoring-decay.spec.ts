@@ -38,12 +38,20 @@ test.describe('scoring speed decay', () => {
     await early.locator('#live-card .option-btn', { hasText: 'Paris' }).click()
     await expect(early.locator('#live-card .thanks')).toBeVisible({ timeout: 10000 })
 
-    // The app's own state is the source of truth for the awarded score.
     const stateA = await (await earlyCtx.request.get(`/api/events/${ev.code}/state`)).json()
     const activatedAt = stateA.active_question.activated_at as number
     expect(activatedAt, 'activated_at is exposed while the question is live').toBeGreaterThan(0)
-    const pointsA = stateA.active_question.my_points as number
-    expect(stateA.active_question.my_correct).toBe(true)
+    // Correctness is presenter-only, so read the awarded score from the
+    // leaderboard instead of the audience state.
+    let pointsA = 0
+    await expect
+      .poll(async () => {
+        const body = await (await request.get(`/api/events/${ev.code}/leaderboard`)).json()
+        const entries = (body.entries ?? []) as Array<{ points: number }>
+        pointsA = entries[0]?.points ?? 0
+        return entries.length
+      }, { timeout: 10000 })
+      .toBeGreaterThan(0)
     expect(pointsA).toBeGreaterThan(0)
     expect(pointsA).toBeLessThanOrEqual(POINTS_BASE)
     const elapsedA = Date.now() - activatedAt
@@ -64,8 +72,24 @@ test.describe('scoring speed decay', () => {
     })
     expect(lateRes.ok(), 'late answer accepted').toBeTruthy()
     const lateBody = await lateRes.json()
-    expect(lateBody.is_correct).toBe(true)
-    const pointsB = lateBody.points_awarded as number
+    expect(lateBody.is_correct).toBeUndefined()
+    expect(lateBody.points_awarded).toBeUndefined()
+
+    let board: number[] = []
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`/api/events/${ev.code}/leaderboard`)
+          if (!res.ok()) return null
+          const body = await res.json()
+          const entries = (body.entries ?? []) as Array<{ points: number }>
+          board = entries.map((e) => e.points)
+          return board.length
+        },
+        { timeout: 10000 },
+      )
+      .toBe(2)
+    const pointsB = board[1]
 
     // Decay invariants: strictly less than the early answer, never below the
     // 10% floor, and the response's running total is this participant's own.
@@ -75,22 +99,11 @@ test.describe('scoring speed decay', () => {
     expect(lateBody.total_points).toBe(pointsB)
 
     const stateB = await (await lateCtx.request.get(`/api/events/${ev.code}/state`)).json()
-    expect(stateB.active_question.my_points).toBe(pointsB)
-    expect(stateB.active_question.my_correct).toBe(true)
+    expect(stateB.active_question.my_points).toBeUndefined()
+    expect(stateB.active_question.my_correct).toBeUndefined()
 
     // The leaderboard reflects the same order: the faster correct answer wins.
-    await expect
-      .poll(
-        async () => {
-          const res = await request.get(`/api/events/${ev.code}/leaderboard`)
-          if (!res.ok()) return null
-          const body = await res.json()
-          const entries = (body.entries ?? []) as Array<{ points: number }>
-          return entries.map((e) => e.points)
-        },
-        { timeout: 10000 },
-      )
-      .toEqual([pointsA, pointsB])
+    expect(board).toEqual([pointsA, pointsB])
 
     await earlyCtx.close()
     await lateCtx.close()

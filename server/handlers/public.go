@@ -227,7 +227,7 @@ func GetEventState(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, BuildState(ev, pid))
+	writeJSON(w, http.StatusOK, buildState(ev, pid, presenterRequest(r)))
 }
 
 // SubmitAnswer records an answer for a live or feedback question.
@@ -262,7 +262,7 @@ func SubmitAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := map[string]any{"ok": true, "total_points": meta.Total}
-	if meta.Disclose {
+	if meta.Disclose && sessionUser(r) != nil {
 		resp["is_correct"] = meta.IsCorrect
 		resp["points_awarded"] = meta.Points
 	}

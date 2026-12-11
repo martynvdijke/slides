@@ -253,14 +253,16 @@ func TestDeferredDisclosureLockRevealFlow(t *testing.T) {
 	if aq == nil || aq.Status != "revealed" {
 		t.Fatalf("state after reveal = %+v, want revealed", aq)
 	}
-	if aq.CorrectIdx == nil || *aq.CorrectIdx != 1 {
-		t.Fatalf("revealed correct_index = %v, want 1", aq.CorrectIdx)
+	if aq.CorrectIdx != nil {
+		t.Fatalf("audience state leaked correct_index = %v", aq.CorrectIdx)
 	}
-	if aq.MyCorrect == nil || !*aq.MyCorrect {
-		t.Fatalf("revealed my_correct = %v, want true", aq.MyCorrect)
+	if aq.MyCorrect != nil || aq.MyPoints != nil {
+		t.Fatalf("audience state leaked personal verdict: %+v", aq)
 	}
-	if aq.MyPoints == nil || *aq.MyPoints <= 0 {
-		t.Fatalf("revealed my_points = %v, want >0", aq.MyPoints)
+	// The presenter, signed in with the admin session, still sees the answer.
+	presenter := getQuizState(t, client, srv.URL, eventCode)
+	if presenter.ActiveQuestion == nil || presenter.ActiveQuestion.CorrectIdx == nil || *presenter.ActiveQuestion.CorrectIdx != 1 {
+		t.Fatalf("presenter state missing correct_index: %+v", presenter.ActiveQuestion)
 	}
 
 	// A revealed question accepts no further answers.
@@ -272,7 +274,7 @@ func TestDeferredDisclosureLockRevealFlow(t *testing.T) {
 	}
 }
 
-func TestUntimedCompatibilityKeepsInstantFeedback(t *testing.T) {
+func TestUntimedCompatibilityHidesCorrectnessFromAudience(t *testing.T) {
 	srv, client, eventID, eventCode := newQuizEnv(t)
 
 	// show_results defaults to true, matching the pre-timer behavior.
@@ -289,8 +291,12 @@ func TestUntimedCompatibilityKeepsInstantFeedback(t *testing.T) {
 	if st.ActiveQuestion == nil || st.ActiveQuestion.DeadlineAt != nil {
 		t.Fatalf("untimed active question = %+v, want no deadline", st.ActiveQuestion)
 	}
-	if st.ActiveQuestion.CorrectIdx == nil || *st.ActiveQuestion.CorrectIdx != 0 {
-		t.Fatalf("show_results question should expose correct_index, got %+v", st.ActiveQuestion.CorrectIdx)
+	if st.ActiveQuestion.CorrectIdx != nil {
+		t.Fatalf("audience state leaked correct_index: %+v", st.ActiveQuestion.CorrectIdx)
+	}
+	presenter := getQuizState(t, client, srv.URL, eventCode)
+	if presenter.ActiveQuestion == nil || presenter.ActiveQuestion.CorrectIdx == nil || *presenter.ActiveQuestion.CorrectIdx != 0 {
+		t.Fatalf("presenter state missing correct_index: %+v", presenter.ActiveQuestion)
 	}
 
 	code, ans := postJSON(t, aud, srv.URL+"/api/events/"+eventCode+"/answers", map[string]any{
@@ -299,11 +305,11 @@ func TestUntimedCompatibilityKeepsInstantFeedback(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("answer = %d (%v)", code, ans)
 	}
-	if ok, _ := ans["is_correct"].(bool); !ok {
-		t.Fatalf("untimed answer is_correct = %v, want true (instant feedback)", ans["is_correct"])
+	if _, ok := ans["is_correct"]; ok {
+		t.Fatalf("untimed answer leaked is_correct: %v", ans)
 	}
-	if pts, _ := ans["points_awarded"].(float64); pts <= 0 {
-		t.Fatalf("untimed answer points_awarded = %v, want >0", ans["points_awarded"])
+	if _, ok := ans["points_awarded"]; ok {
+		t.Fatalf("untimed answer leaked points_awarded: %v", ans)
 	}
 }
 

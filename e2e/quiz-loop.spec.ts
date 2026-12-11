@@ -78,9 +78,9 @@ test.describe('quiz game loop', () => {
     await qRow.getByRole('button', { name: 'Reveal' }).click()
     await expect(qRow).toContainText('revealed', { timeout: 10000 })
 
-    // Reveal publishes the correct answer and the personal result.
+    // Reveal publishes the correct answer on presenter surfaces only.
     await expect(proj.locator('#results-area')).toContainText(/Correct answer: Paris/i, { timeout: 15000 })
-    await expect(aud.locator('#live-card')).toContainText(/correct/i, { timeout: 15000 })
+    await expect(aud.locator('#live-card')).not.toContainText(/Correct answer|✓ Correct|Not correct|Paris\s*✓/i)
 
     // Podium toggle from the admin panel swaps both big screens.
     await admin.locator('#btn-podium').click()
@@ -99,7 +99,7 @@ test.describe('quiz game loop', () => {
     await adminCtx.close()
   })
 
-  test('untimed question keeps instant feedback and no countdown', async ({ browser, request }) => {
+  test('untimed question keeps no countdown and hides correctness', async ({ browser, request }) => {
     await login(request)
     const ev = await createEvent(request, `E2E Quiz Untimed ${Date.now()}`)
     const q = await createQuestion(request, ev.id, {
@@ -121,9 +121,8 @@ test.describe('quiz game loop', () => {
 
     await aud.locator('#live-card .option-btn', { hasText: '4' }).click()
     await expect(aud.locator('#live-card .thanks')).toContainText('4', { timeout: 10000 })
-    // Legacy behavior: correctness is disclosed immediately (show_results=true).
-    await expect(aud.locator('#live-card')).toContainText(/correct/i, { timeout: 15000 })
-    await expect(aud.locator('#live-card')).toContainText(/4\s*✓/)
+    // Correctness is presenter-only, even when show_results is enabled.
+    await expect(aud.locator('#live-card')).not.toContainText(/Correct answer|✓ Correct|Not correct|4\s*✓/i)
 
     await ctx.close()
   })

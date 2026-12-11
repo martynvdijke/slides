@@ -140,7 +140,7 @@ func EventWS(w http.ResponseWriter, r *http.Request) {
 	observer := isObserver(r)
 	var pid int64
 	var expired bool
-	isPresenter := sessionUser(r) != nil
+	isPresenter := presenterRequest(r)
 	if observer {
 		pid = 0
 	} else if isPresenter {
@@ -183,7 +183,7 @@ func EventWS(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	sendState := func() bool {
-		return writeWSData(ctx, c, "state", BuildState(ev, pid)) == nil
+		return writeWSData(ctx, c, "state", buildState(ev, pid, isPresenter)) == nil
 	}
 	if !sendState() {
 		return

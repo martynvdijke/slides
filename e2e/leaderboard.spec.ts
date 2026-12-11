@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { activateQuestion, createEvent, createQuestion, enterAudience, login } from './helpers'
 
 test.describe('leaderboard', () => {
-  test('correct answer shows quiz feedback and leaderboard', async ({ page, request }) => {
+  test('correct answer scores and appears on the leaderboard', async ({ page, request }) => {
     await login(request)
     const ev = await createEvent(request, `E2E LB ${Date.now()}`)
     const q = await createQuestion(request, ev.id, {
@@ -23,25 +23,9 @@ test.describe('leaderboard', () => {
     // Answer the correct option (Paris)
     await page.locator('#live-card .option-btn', { hasText: 'Paris' }).click()
 
-    // Thanks message
+    // Thanks message, but no correctness verdict on the audience app.
     await expect(page.locator('#live-card .thanks')).toContainText('Paris', { timeout: 10000 })
-    // Quiz feedback: either banner or toast shows correct + points; banner auto-hides after ~3s so accept either
-    const banner = page.locator('#quiz-banner')
-    const toast = page.locator('#toast-root')
-    // Wait for at least one signal that scoring happened (toast "Correct!" or banner or pill)
-    await expect(async () => {
-      const bannerVisible = await banner.isVisible().catch(() => false)
-      const toastText = await toast.textContent().catch(() => '')
-      const cardText = await page.locator('#live-card').textContent().catch(() => '')
-      const hasSignal =
-        (bannerVisible && /correct/i.test((await banner.textContent()) || '')) ||
-        /correct/i.test(toastText || '') ||
-        /correct/i.test(cardText || '')
-      expect(hasSignal).toBeTruthy()
-    }).toPass({ timeout: 10000 })
-
-    // Points indicator on the live card (my_correct pill) — eventually shows via WS state refresh
-    await expect(page.locator('#live-card')).toContainText(/correct/i, { timeout: 10000 })
+    await expect(page.locator('#live-card')).not.toContainText(/Correct answer|✓ Correct|Not correct|Paris\s*✓/i)
 
     // Leaderboard tab should list the participant — poll via WS state + tab switch
     await page.locator('#tab-leaderboard').click()

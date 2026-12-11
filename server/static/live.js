@@ -488,10 +488,10 @@
   setInterval(tickCountdown, 250);
 
   var ws=null; var wsBackoff=1000; var wsTimer=null;
-  function wsUrl(){ return (location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/events/'+encodeURIComponent(code)+'?observer=1'; }
+  function wsUrl(){ return (location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/events/'+encodeURIComponent(code)+'?observer=1&presenter=1'; }
   function fetchState(){
     if(!code) return;
-    fetch('/api/events/'+encodeURIComponent(code)+'/state',{credentials:'same-origin'}).then(function(r){return r.json()}).then(applyState).catch(function(){});
+    fetch('/api/events/'+encodeURIComponent(code)+'/state?presenter=1',{credentials:'same-origin'}).then(function(r){return r.json()}).then(applyState).catch(function(){});
   }
   var pollTimer=null;
   function startPollFallback(){

@@ -94,7 +94,7 @@ type QuestionDTO struct {
 	ActivatedAt  *int64      `json:"activated_at,omitempty"`
 	DeadlineAt   *int64      `json:"deadline_at,omitempty"`
 	MyCorrect    *bool       `json:"my_correct,omitempty"`
-	MyPoints     int         `json:"my_points"`
+	MyPoints     int         `json:"my_points,omitempty"`
 	DurationSec  int         `json:"duration_sec"`
 	AutoReveal   bool        `json:"auto_reveal"`
 	ExpiresAt    *int64      `json:"expires_at,omitempty"`
@@ -532,7 +532,28 @@ func analyticsDTO(a *db.AnalyticsSettings) AnalyticsDTO {
 // BuildState renders the participant-specific view of an event. It is used by
 // GET /state and by every WebSocket connection, so one audience member's answers
 // and votes are never leaked to another.
+// presenterRequest marks a presenter-facing surface: an authenticated admin
+// session, or the projector page which explicitly asks for presenter state.
+func presenterRequest(r *http.Request) bool {
+	if sessionUser(r) != nil {
+		return true
+	}
+	switch r.URL.Query().Get("presenter") {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
 func BuildState(ev *db.Event, participantID int64) StateDTO {
+	return buildState(ev, participantID, true)
+}
+
+// buildState builds the live state. Correctness is only exposed to the
+// presenter; audience clients get counts and their own answer, never the
+// correct option or a personal correct/incorrect verdict.
+func buildState(ev *db.Event, participantID int64, includeCorrect bool) StateDTO {
 	brand, _ := db.GetBranding()
 	state := StateDTO{
 		Event:       eventDTO(ev, brand),
@@ -550,6 +571,9 @@ func BuildState(ev *db.Event, participantID int64) StateDTO {
 
 	if q, err := db.GetActiveQuestion(ev.ID); err == nil && q != nil {
 		dto := questionDTO(*q, true)
+		if !includeCorrect {
+			dto.CorrectIndex = nil
+		}
 		if participantID > 0 {
 			if a, err := db.GetAnswer(q.ID, participantID); err == nil && a != nil {
 				dto.Answered = true
@@ -557,7 +581,7 @@ func BuildState(ev *db.Event, participantID int64) StateDTO {
 				// Correctness stays hidden until reveal unless results are
 				// enabled for the question (legacy instant feedback). Answers
 				// withheld by moderation never disclose their verdict.
-				if a.Status == "visible" && (q.ShowResults || q.Status == "revealed") {
+				if includeCorrect && a.Status == "visible" && (q.ShowResults || q.Status == "revealed") {
 					dto.MyCorrect = a.IsCorrect
 					dto.MyPoints = a.PointsAwarded
 				}

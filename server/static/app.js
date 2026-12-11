@@ -339,7 +339,6 @@
   function canReveal(a){ if(!a) return false; if(a.status==='locked') return false; return a.status==='revealed' || !!a.show_results; }
   function deadlineMs(a){ if(!a) return null; if(a.deadline_at) return a.deadline_at; if(a.time_limit_s>0 && a.activated_at) return a.activated_at + a.time_limit_s*1000; return null; }
   function isLocked(a){ if(!a) return false; if(a.status==='locked') return true; var dl=deadlineMs(a); return a.status==='live' && dl!==null && Date.now()>=dl; }
-  function correctLabel(a){ if(!a || a.correct_index===null||a.correct_index===undefined) return null; if(a.kind==='poll'){var opts=a.options||[]; return opts[a.correct_index]||null;} if(a.kind==='yesno') return a.correct_index===0?'yes':'no'; return null; }
 
   function vibrate(p){ try{ if(navigator.vibrate) navigator.vibrate(p);}catch(e){} }
   function genUUID(){ try{ if(window.crypto && crypto.randomUUID) return crypto.randomUUID();}catch(e){} return 'qt-'+Date.now()+'-'+Math.random().toString(36).slice(2,9); }
@@ -621,18 +620,16 @@
   }
   function createResultsBars(active){
     var res=active.results||[]; if(!res.length) return null;
-    var cl=correctLabel(active); var max=Math.max.apply(null,res.map(function(r){return r.count}))||1;
+    var max=Math.max.apply(null,res.map(function(r){return r.count}))||1;
     var wrap=document.createElement('div'); wrap.className='results';
     res.forEach(function(r){
-      var isCorrect = cl!==null && String(r.label).toLowerCase()===cl.toLowerCase();
       var row=document.createElement('div'); row.className='result-row';
       var head=document.createElement('div'); head.className='result-head';
-      var lab=document.createElement('strong'); lab.textContent=isCorrect ? (r.label+' ✓') : r.label;
+      var lab=document.createElement('strong'); lab.textContent=r.label;
       var cnt=document.createElement('span'); cnt.textContent= r.count + ' · ' + (active.total ? Math.round(r.count/active.total*100)+'%' : '0%');
       head.appendChild(lab); head.appendChild(cnt);
       var track=document.createElement('div'); track.className='track';
       var fill=document.createElement('div'); fill.className='fill';
-      if(isCorrect){ lab.style.color='#6EE7B7'; fill.style.background='var(--accent)'; }
       var pct = active.total ? (r.count/active.total*100) : (r.count/max*100);
       row.appendChild(head); track.appendChild(fill); row.appendChild(track); wrap.appendChild(row);
       if(prefersReduced) fill.style.width=pct+'%'; else requestAnimationFrame(function(){ fill.style.width=pct+'%'; });
@@ -780,23 +777,6 @@
     wrap.appendChild(el); container.appendChild(wrap);
   }
 
-  function showQuizBanner(isCorrect, points){
-    var el=document.getElementById('quiz-banner');
-    if(!el || prefersReduced) return;
-    el.style.display='block'; el.className='glass card-pad show';
-    el.textContent='';
-    if(isCorrect){
-      el.style.borderColor='rgba(16,185,129,.35)'; el.style.background='rgba(16,185,129,.12)';
-      var strong=document.createElement('strong'); strong.textContent='Correct! +'+points+' pts';
-      var sub=document.createElement('span'); sub.style.marginLeft='8px'; sub.style.color='var(--muted)'; sub.textContent='Nice one.';
-      el.appendChild(strong); el.appendChild(sub);
-    } else {
-      el.style.borderColor='rgba(244,63,94,.28)'; el.style.background='rgba(244,63,94,.08)';
-      el.textContent='Not this time — keep going!';
-    }
-    setTimeout(function(){ el.style.display='none'; el.classList.remove('show'); }, 3200);
-  }
-
   var renderedQid=null;
   function renderLive(active){
     var card=document.getElementById('live-card');
@@ -882,12 +862,6 @@
       var s=document.createElement('span');
       s.textContent= answerText ? ('Thanks — your answer: '+answerText+'. Wait for results.') : 'Thanks — your answer is in. You can wait for results or keep exploring Q&A.';
       th.appendChild(s); card.appendChild(th);
-      if(active.my_correct!==null && active.my_correct!==undefined){
-        var cb=document.createElement('div'); cb.className='pill'; cb.style.marginTop='8px';
-        if(active.my_correct){ cb.textContent='✓ Correct +'+(active.my_points||0)+' pts'; cb.style.background='rgba(16,185,129,.18)'; cb.style.color='#6EE7B7'; }
-        else { cb.textContent='Not correct this time'; cb.style.background='rgba(244,63,94,.14)'; }
-        card.appendChild(cb);
-      }
       if(locked){ var lockNote=document.createElement('div'); lockNote.className='pill'; lockNote.style.marginTop='8px'; lockNote.textContent='⏱ Answers locked — waiting for the reveal…'; card.appendChild(lockNote); }
     } else if(locked){
       var lou=document.createElement('div'); lou.className='waiting'; lou.style.minHeight='120px'; lou.style.marginTop='12px';
@@ -901,7 +875,6 @@
       var opts=active.options||[];
       if(!disable){ card.appendChild(createQuestionOptions(active, function(opt,b){ submitAnswer(active.id, opt, b); })); }
       var bars=createResultsBars(active); if(bars) card.appendChild(bars);
-      if(canReveal(active) && active.correct_index!==null && active.correct_index!==undefined){ var hint=document.createElement('div'); hint.style.color='#6EE7B7'; hint.style.fontSize='.82rem'; hint.style.marginTop='8px'; var correctOpt=opts[active.correct_index]; if(correctOpt) hint.textContent='Correct: '+correctOpt; card.appendChild(hint); }
     } else if(active.kind==='grid2x2'){
       if(!disable){
         var gridWrap=document.createElement('div'); gridWrap.className='ans-grid grid2x2-picker';
@@ -932,7 +905,6 @@
     } else if(active.kind==='yesno'){
       if(!disable){ card.appendChild(createQuestionOptions({options:['Yes','No']}, function(opt,b){ submitAnswer(active.id, opt.toLowerCase(), b); })); }
       var yb=createResultsBars(active); if(yb) card.appendChild(yb);
-      if(canReveal(active) && active.correct_index!==null){ var yh=document.createElement('div'); yh.style.color='#6EE7B7'; yh.style.fontSize='.82rem'; yh.style.marginTop='8px'; yh.textContent='Correct: '+(active.correct_index===0?'Yes':'No'); card.appendChild(yh); }
     } else if(active.kind==='nps'){
       if(!disable){
         var nwrap=document.createElement('div'); nwrap.className='ans-grid'; nwrap.style.gridTemplateColumns='repeat(auto-fill,minmax(46px,1fr))';
@@ -1318,11 +1290,10 @@
       if(m.for==='answer'){
         if(pendingFeedback && pendingFeedback.waiting[m.id||m.question_id]){
           delete pendingFeedback.waiting[m.id||m.question_id]; var qidFb=m.id||m.question_id; var ctl=pendingFeedback.states[qidFb]; if(ctl) ctl.clear(); pendingFeedback.done++;
-          if(m.is_correct!==undefined){ if(m.is_correct){ toast('Correct! +'+(m.points_awarded||0)+' pts'); if(!prefersReduced) vibrate([20,30,20]); } else { toast('Answer saved'); vibrate(40); } }
           if(pendingFeedback.done>=pendingFeedback.total){ toast('Feedback sent — thank you!'); pendingFeedback.submit.textContent='Submit feedback'; pendingFeedback.submit.disabled=false; pendingFeedback=null; }
           if(pendingAnswers[qidFb]) delete pendingAnswers[qidFb]; return;
         }
-        var pa=pendingAnswers[m.id||m.question_id]; if(pa){ delete pendingAnswers[m.id||m.question_id]; if(m.status==='flagged'){ toast('Answer sent — under review'); } else if(typeof m.is_correct==='boolean'){ if(m.is_correct){ toast('Correct! +'+(m.points_awarded||0)+' pts'); showQuizBanner(true, m.points_awarded||0); if(!prefersReduced) vibrate([20,30,20]); } else { toast('Not this time'); showQuizBanner(false,0); } } else { toast('Answer sent!'); } pa.btn.textContent='Sent ✓'; var qid=m.id||m.question_id; var qq=loadQueue().filter(function(x){ return !(x.type==='answer' && x.question_id===qid); }); saveQueue(qq); } return;
+        var pa=pendingAnswers[m.id||m.question_id]; if(pa){ delete pendingAnswers[m.id||m.question_id]; if(m.status==='flagged'){ toast('Answer sent — under review'); } else { toast('Answer sent!'); } pa.btn.textContent='Sent ✓'; var qid=m.id||m.question_id; var qq=loadQueue().filter(function(x){ return !(x.type==='answer' && x.question_id===qid); }); saveQueue(qq); } return;
       }
       if(m.for==='qa'){
         if(pendingQA){ var btn=pendingQA.btn; pendingQA=null; document.getElementById('qa-body').value=''; // clear optimistic
@@ -1368,7 +1339,6 @@
       if(!r.ok) throw new Error('answer failed'); return r.json();
     }).then(function(j){
       if(j.flagged){ toast('Answer sent — under review'); }
-      else if(typeof j.is_correct==='boolean'){ if(j.is_correct){ toast('Correct! +'+(j.points_awarded||0)+' pts'); showQuizBanner(true, j.points_awarded||0); if(!prefersReduced) vibrate([20,30,20]); } else { toast('Not this time'); showQuizBanner(false,0); } }
       else { toast('Answer sent!'); }
       btn.textContent='Sent ✓';
       var qq=loadQueue().filter(function(x){ return !(x.type==='answer' && x.question_id===qid); }); saveQueue(qq);
