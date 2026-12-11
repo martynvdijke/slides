@@ -661,8 +661,22 @@ layout: default
       <p>Nothing says “welcome home” like an open case, a failing disk, and a very long repair list.</p>
     </div>
   </div>
-  <figure class="maintenance-photo">
-    <img src="/pictures/IMG-20261211-WA0005.jpg" alt="A homelab server being repaired on the floor after a vacation">
+  <figure class="maintenance-photo maintenance-log">
+    <div class="maintenance-log-bar"><span class="dot"></span> zpool status · datapool</div>
+    <div class="maintenance-log-body">
+      <div><span class="dim">pool:</span> datapool</div>
+      <div><span class="dim">state:</span> <span class="warn">DEGRADED</span></div>
+      <div><span class="dim">status:</span> One or more devices could not be used.</div>
+      <div class="maintenance-log-gap"></div>
+      <div><span class="ok">ada0</span>  ONLINE</div>
+      <div><span class="ok">ada1</span>  ONLINE</div>
+      <div><span class="ok">ada2</span>  ONLINE</div>
+      <div><span class="ok">ada3</span>  ONLINE</div>
+      <div><span class="bad">ada4</span>  FAULTED</div>
+      <div class="maintenance-log-gap"></div>
+      <div><span class="dim">action:</span> replace the faulted disk</div>
+      <div><span class="dim">then:</span>   zpool replace datapool ada4</div>
+    </div>
     <figcaption>maintenance · unplanned · immediately</figcaption>
   </figure>
 </div>
