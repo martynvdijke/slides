@@ -26,6 +26,7 @@ export const SHARED_FILES = [
   'components/LiveQa.vue',
   'components/LiveQr.vue',
   'components/LiveQuestion.vue',
+  'components/LiveQuestionResults.vue',
   'components/LiveReactions.vue',
   'components/Podium.vue',
   'components/PresenterPanel.vue',

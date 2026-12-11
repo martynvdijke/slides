@@ -47,6 +47,23 @@ func TestCountdownDTOFields(t *testing.T) {
 	}
 }
 
+func TestQuestionDTOIncludesDeckMapping(t *testing.T) {
+	if err := db.Init(filepath.Join(t.TempDir(), "deckmap.db")); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	defer db.Close()
+	ev, _ := db.CreateEvent("E", "deckmap-ev", "", "")
+	q, _ := db.CreateQuestion(ev.ID, "poll", "live", "Q", []string{"A", "B"}, false, true, 1, "", "")
+	if err := db.SetQuestionDeckMapping(q.ID, "homelab:quiz-containers", "homelab", "quiz-containers"); err != nil {
+		t.Fatalf("map: %v", err)
+	}
+	fresh, _ := db.GetQuestion(q.ID)
+	dto := questionDTO(*fresh, false)
+	if dto.ExternalID != "homelab:quiz-containers" || dto.SlideID != "quiz-containers" {
+		t.Fatalf("deck mapping missing from DTO: %+v", dto)
+	}
+}
+
 func TestListDueQuestions(t *testing.T) {
 	if err := db.Init(filepath.Join(t.TempDir(), "due.db")); err != nil {
 		t.Fatalf("init: %v", err)

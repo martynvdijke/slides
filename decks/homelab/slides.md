@@ -928,6 +928,13 @@ time_limit_s: 25
 
 ---
 layout: center
+class: "results-slide"
+---
+
+<LiveQuestionResults question="quiz-containers" />
+
+---
+layout: center
 class: "question-slide"
 ---
 
@@ -959,6 +966,13 @@ time_limit_s: 30
 
 ---
 layout: center
+class: "results-slide"
+---
+
+<LiveQuestionResults question="quiz-oracle-not" />
+
+---
+layout: center
 class: "question-slide"
 ---
 
@@ -980,6 +994,13 @@ points: 100
 time_limit_s: 20
 correct: 1
 -->
+
+---
+layout: center
+class: "results-slide"
+---
+
+<LiveQuestionResults question="quiz-traefik" />
 
 ---
 layout: poll
@@ -1005,6 +1026,13 @@ correct: nginx-proxy-manager
 points: 100
 time_limit_s: 25
 -->
+
+---
+layout: center
+class: "results-slide"
+---
+
+<LiveQuestionResults question="quiz-ingress" />
 
 ---
 layout: grid2x2
@@ -1041,6 +1069,13 @@ points: 50
 
 ---
 layout: center
+class: "results-slide"
+---
+
+<LiveQuestionResults question="quiz-start" />
+
+---
+layout: center
 class: "question-slide"
 ---
 
@@ -1070,6 +1105,13 @@ time_limit_s: 45
 -->
 
 ---
+layout: center
+class: "results-slide"
+---
+
+<LiveQuestionResults question="quiz-value-rank" />
+
+---
 layout: wordcloud
 interactive: true
 id: quiz-one-word
@@ -1085,6 +1127,13 @@ time_limit_s: 45
 -->
 
 ---
+layout: center
+class: "results-slide"
+---
+
+<LiveQuestionResults question="quiz-one-word" />
+
+---
 layout: nps
 interactive: true
 id: quiz-recommend
@@ -1098,6 +1147,13 @@ kind: nps
 prompt: How likely are you to recommend self-hosting to a friend?
 time_limit_s: 30
 -->
+
+---
+layout: center
+class: "results-slide"
+---
+
+<LiveQuestionResults question="quiz-recommend" />
 
 ---
 layout: qa

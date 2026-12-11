@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { login } from './helpers'
+import { enterAudience, login } from './helpers'
 
 /**
  * The homelab deck has no baked VITE_EVENT_CODE; it reads the event from its
@@ -63,5 +63,49 @@ test.describe('homelab deck seeded defaults', () => {
     // Plain question slide: the id comes from questions.json, not frontmatter.
     await page.goto(`/homelab/#/${slideFor('quiz-oracle-not')}`)
     await expect.poll(activePrompt, { timeout: 15_000 }).toContain('Which service does NOT run on the Oracle VMs?')
+  })
+
+  test('the result slide shows the correct answer and who submitted what', async ({ page, browser, request }) => {
+    await login(page.context().request)
+
+    const manifestRes = await request.get('/homelab/questions.json')
+    expect(manifestRes.ok()).toBeTruthy()
+    const manifest = await manifestRes.json()
+    const question = manifest.questions.find((item: { id: string }) => item.id === 'quiz-containers')
+    expect(question, 'quiz-containers must be in the deck manifest').toBeTruthy()
+
+    const activePrompt = async (): Promise<string> => {
+      const res = await page.context().request.get('/api/events/homelab/state')
+      expect(res.ok()).toBeTruthy()
+      return (await res.json()).active_question?.prompt ?? ''
+    }
+
+    await page.goto(`/homelab/#/${question.slide_index}`)
+    await expect.poll(activePrompt, { timeout: 15_000 }).toContain('How many containers run on deathstar?')
+
+    const adaCtx = await browser.newContext()
+    const ada = await adaCtx.newPage()
+    await ada.goto('/e/homelab')
+    await enterAudience(ada, 'Ada')
+    await expect(ada.locator('#live-card .prompt')).toContainText('How many containers run on deathstar?')
+    await ada.locator('#live-card .option-btn', { hasText: '~70' }).click()
+    await expect(ada.locator('#live-card .thanks')).toContainText('~70')
+
+    const graceCtx = await browser.newContext()
+    const grace = await graceCtx.newPage()
+    await grace.goto('/e/homelab')
+    await enterAudience(grace, 'Grace')
+    await expect(grace.locator('#live-card .prompt')).toContainText('How many containers run on deathstar?')
+    await grace.locator('#live-card .option-btn', { hasText: '~40' }).click()
+    await expect(grace.locator('#live-card .thanks')).toContainText('~40')
+
+    // The slide immediately after a question is its result slide.
+    await page.goto(`/homelab/#/${question.slide_index + 1}`)
+    await expect(page.locator('.lqr-correct')).toContainText('~70', { timeout: 15_000 })
+    await expect(page.locator('.lqr-row', { hasText: 'Ada' })).toContainText('~70')
+    await expect(page.locator('.lqr-row', { hasText: 'Grace' })).toContainText('~40')
+    await expect(page.locator('.lqr-row.correct', { hasText: 'Ada' })).toHaveCount(1)
+    await adaCtx.close()
+    await graceCtx.close()
   })
 })

@@ -99,6 +99,8 @@ type QuestionDTO struct {
 	AutoReveal   bool        `json:"auto_reveal"`
 	ExpiresAt    *int64      `json:"expires_at,omitempty"`
 	RemainingSec *int        `json:"remaining_sec,omitempty"`
+	ExternalID   string      `json:"external_id,omitempty"`
+	SlideID      string      `json:"slide_id,omitempty"`
 }
 
 // MediaDTO describes an uploaded question media file.
@@ -414,6 +416,8 @@ func questionDTO(q db.Question, withResults bool) QuestionDTO {
 		TimeLimitS:  q.TimeLimitS,
 		DurationSec: q.DurationSec,
 		AutoReveal:  q.AutoReveal,
+		ExternalID:  q.ExternalID,
+		SlideID:     q.SlideID,
 	}
 	if q.DurationSec > 0 && q.ActivatedAt != nil {
 		exp := *q.ActivatedAt + int64(q.DurationSec)*1000
