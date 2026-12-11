@@ -1,3 +1,10 @@
+## [1.31.1](https://github.com/martynvdijke/slides/compare/v1.31.0...v1.31.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **homelab:** restore the maintenance photo ([1df8c37](https://github.com/martynvdijke/slides/commit/1df8c37b3f345429658e33af93739b2de8b2adee))
+
 # [1.31.0](https://github.com/martynvdijke/slides/compare/v1.30.0...v1.31.0) (2026-12-11)
 
 
