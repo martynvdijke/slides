@@ -37,7 +37,7 @@ class: "cover-slide"
         <div class="readout-row"><span class="readout-key">host</span><span class="readout-val">deathstar</span></div>
         <div class="readout-row"><span class="readout-key">os</span><span class="readout-val">Arch Linux</span></div>
         <div class="readout-row"><span class="readout-key">storage</span><span class="readout-val">zfs · datapool · nvmepool · ssdpool</span></div>
-        <div class="readout-row"><span class="readout-key">disks</span><span class="readout-val">6 SATA + 2 NVMe</span></div>
+        <div class="readout-row"><span class="readout-key">disks</span><span class="readout-val">5 HDD's + 1 NVMe + 1 SSD</span></div>
         <div class="readout-row"><span class="readout-key">containers</span><span class="readout-val">≈ 70</span></div>
         <div class="readout-prompt">$ <span class="caret"></span></div>
       </div>
@@ -152,7 +152,7 @@ layout: default
     <ul class="host-list">
       <li><span>os</span>Arch Linux</li>
       <li><span>storage</span>ZFS · 3 pools</li>
-      <li><span>silicon</span>6 HDD (12TB) + 1 Nvme (1 TB) + 1 ssd (480 GB)</li>
+      <li><span>silicon</span>5 HDD (12TB), raidz2 + 1 Nvme (1 TB) + 1 ssd (480 GB)</li>
       <li><span>load</span><em>~70 containers</em></li>
     </ul>
   </div>
@@ -220,14 +220,9 @@ layout: default
     <path d="M700 228 C 590 220, 430 184, 344 150" fill="none" stroke="var(--accent)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" marker-end="url(#faa)"/>
     <text x="450" y="204" fill="var(--accent)" style="font-size:8px" letter-spacing=".06em">external checks · uptime-kuma</text>
     <path d="M340 128 C 430 130, 610 118, 696 116" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5 5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" marker-end="url(#fa)"/>
-    <path d="M790 138 C 830 138, 830 170, 790 182" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5 5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" marker-end="url(#fa)"/>
     <path d="M700 240 C 590 270, 410 210, 340 165" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5 5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" marker-end="url(#fa)"/>
-    <rect x="742" y="142" width="96" height="32" rx="16" fill="#0c1116" stroke="rgba(255,255,255,.14)"/>
-    <text x="790" y="155" text-anchor="middle" fill="var(--muted-2)" style="font-size:7.5px" letter-spacing=".08em">SYNCTHING</text>
-    <text x="790" y="168" text-anchor="middle" fill="#f1f7fa" style="font-size:9px" font-weight="600">2-of-3 quorum</text>
   </svg>
 </div>
-<div class="figure-cap"><b>fig. 01</b><span class="sep">·</span> solid: external health checks <span class="sep">·</span> dashed: syncthing 2-of-3 quorum</div>
 
 ---
 layout: default
@@ -254,11 +249,6 @@ layout: default
     <div class="stat-top"><span class="stat-label">containers</span><span class="stat-mark">03</span></div>
     <div class="stat-num">~70</div>
     <div class="stat-note">on one Arch Linux host<br>Docker bridge</div>
-  </div>
-  <div class="stat">
-    <div class="stat-top"><span class="stat-label">gpu nodes</span><span class="stat-mark">04</span></div>
-    <div class="stat-num">2</div>
-    <div class="stat-note">/dev/dri<br>/dev/kfd passthrough</div>
   </div>
 </div>
 
@@ -658,7 +648,31 @@ layout: default
 ---
 
 <div class="slide-head">
-  <div class="eyebrow">10 <span class="sep">/</span> self-built</div>
+  <div class="eyebrow">10 <span class="sep">/</span> maintenance</div>
+  <h2 class="deck-title">The worst possible timing.</h2>
+</div>
+
+<div class="maintenance-slide">
+  <div class="maintenance-copy">
+    <p class="maintenance-lead">Your server always needs maintenance at the worst time.</p>
+    <p class="maintenance-timing">Just the day after a vacation.</p>
+    <div class="maintenance-note">
+      <span class="maintenance-label">reality</span>
+      <p>Nothing says “welcome home” like an open case, a failing disk, and a very long repair list.</p>
+    </div>
+  </div>
+  <figure class="maintenance-photo">
+    <img src="/pictures/IMG-20261211-WA0005.jpg" alt="A homelab server being repaired on the floor after a vacation">
+    <figcaption>maintenance · unplanned · immediately</figcaption>
+  </figure>
+</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
+  <div class="eyebrow">11 <span class="sep">/</span> self-built</div>
   <h2 class="deck-title">The vibecoded shelf.</h2>
 </div>
 
@@ -720,7 +734,7 @@ layout: default
 ---
 
 <div class="slide-head">
-  <div class="eyebrow">11 <span class="sep">/</span> self-built</div>
+  <div class="eyebrow">12 <span class="sep">/</span> self-built</div>
   <h2 class="deck-title">Ten from the shelf.</h2>
 </div>
 
@@ -824,7 +838,7 @@ layout: default
 ---
 
 <div class="slide-head">
-  <div class="eyebrow">12 <span class="sep">/</span> self-built</div>
+  <div class="eyebrow">13 <span class="sep">/</span> self-built</div>
   <h2 class="deck-title">The other seven.</h2>
   <p class="deck-sub">Three sit behind a login wall; the rest have nothing worth a screenshot.</p>
 </div>
@@ -901,7 +915,7 @@ layout: default
 ---
 
 <div class="slide-head">
-  <div class="eyebrow">13 <span class="sep">/</span> self-built</div>
+  <div class="eyebrow">14 <span class="sep">/</span> self-built</div>
   <h2 class="deck-title">One binary, one database, one deploy.</h2>
 </div>
 
@@ -970,7 +984,7 @@ class: "quiz-divider"
 ---
 
 <div class="quiz-intro">
-  <div class="eyebrow">14 <span class="sep">/</span> live</div>
+  <div class="eyebrow">15 <span class="sep">/</span> live</div>
   <h2 class="quiz-title">Your turn.</h2>
   <p class="quiz-sub">Nine questions, eight formats. Scan once and the deck follows along.</p>
   <LiveJoin :size="180" />
@@ -1256,7 +1270,7 @@ class: "closing-slide"
 
 <div class="closing">
   <div class="closing-main">
-    <div class="eyebrow">15 <span class="sep">/</span> fin</div>
+    <div class="eyebrow">16 <span class="sep">/</span> fin</div>
     <h2 class="deck-title">Boring wins.</h2>
     <ul class="lessons">
       <li class="lesson"><span class="lesson-num">01</span><p><b>One ingress, one SSO gate.</b> Clever routing is a liability you have to debug at midnight.</p></li>
