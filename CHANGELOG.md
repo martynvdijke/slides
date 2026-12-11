@@ -1,3 +1,11 @@
+# [1.30.0](https://github.com/martynvdijke/slides/compare/v1.29.3...v1.30.0) (2026-12-11)
+
+
+### Features
+
+* **homelab:** add result slides with named submissions ([e1c58f8](https://github.com/martynvdijke/slides/commit/e1c58f8e080ef9fbfab6719c417bf2df8822ab94))
+* **homelab:** add silicon spec sheet slide ([ac2e4b2](https://github.com/martynvdijke/slides/commit/ac2e4b256aa3114088f34d96c6c25e9dca60d10d))
+
 ## [1.29.3](https://github.com/martynvdijke/slides/compare/v1.29.2...v1.29.3) (2026-12-11)
 
 
