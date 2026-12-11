@@ -56,6 +56,91 @@ layout: default
 ---
 
 <div class="slide-head">
+  <div class="eyebrow">00 <span class="sep">/</span> silicon</div>
+  <h2 class="deck-title">What's actually in the boxes.</h2>
+</div>
+
+<div class="sil-row">
+  <section class="sil-card is-main">
+    <div class="sil-head">
+      <span class="host-name-row"><img class="host-icon" src="/icons/arch-linux.svg" alt="Arch Linux"><span class="host-name">deathstar</span></span>
+      <span class="host-tag">primary</span>
+    </div>
+    <div class="sil-figs">
+      <div class="sil-fig">
+        <div class="sil-num">12<i>cores</i></div>
+        <div class="sil-cap">amd ryzen 9 5900x<br>24 threads</div>
+      </div>
+      <div class="sil-fig">
+        <div class="sil-num">64<i>gb</i></div>
+        <div class="sil-cap">ram</div>
+      </div>
+    </div>
+    <p class="sil-role">Primary house server and NAS. Holds the disks, runs the containers.</p>
+  </section>
+
+  <section class="sil-card">
+    <div class="sil-head">
+      <span class="host-name-row"><img class="host-icon" src="/icons/oracle-cloud.svg" alt="Oracle Cloud"><span class="host-name">oracle1</span></span>
+      <span class="host-tag">off-site</span>
+    </div>
+    <div class="sil-figs">
+      <div class="sil-fig">
+        <div class="sil-num">2<i>vcpu</i></div>
+        <div class="sil-cap">amd epyc 7551</div>
+      </div>
+      <div class="sil-fig">
+        <div class="sil-num">1<i>gb</i></div>
+        <div class="sil-cap">ram</div>
+      </div>
+    </div>
+    <p class="sil-role">Debian. Off-site DNS answer and Syncthing mirror.</p>
+  </section>
+
+  <section class="sil-card">
+    <div class="sil-head">
+      <span class="host-name-row"><img class="host-icon" src="/icons/oracle-cloud.svg" alt="Oracle Cloud"><span class="host-name">oracle2</span></span>
+      <span class="host-tag">off-site</span>
+    </div>
+    <div class="sil-figs">
+      <div class="sil-fig">
+        <div class="sil-num">2<i>vcpu</i></div>
+        <div class="sil-cap">amd epyc 7551</div>
+      </div>
+      <div class="sil-fig">
+        <div class="sil-num">1<i>gb</i></div>
+        <div class="sil-cap">ram</div>
+      </div>
+    </div>
+    <p class="sil-role">Debian. Off-site replica. Same tiny footprint.</p>
+  </section>
+</div>
+
+<div class="oob">
+  <div>
+    <div class="oob-kicker">out-of-band control</div>
+    <div class="oob-name">NanoKVM Lite</div>
+    <p class="oob-text">The way back in when SSH or the network is down: screen and keyboard over the network, nothing on the host.</p>
+  </div>
+  <div class="spec-row oob-specs">
+    <span class="spec">sophgo sg2002</span>
+    <span class="spec">risc-v c906 · 1 GHz</span>
+    <span class="spec">256 MB DDR3</span>
+    <span class="spec">100 Mbit ethernet</span>
+    <span class="spec">hdmi in · 1080p60</span>
+    <span class="spec">usb kb + mouse</span>
+    <span class="spec">usb-c · ~1 W</span>
+    <span class="spec">23 × 37 × 15 mm · fanless</span>
+  </div>
+</div>
+
+<div class="figure-cap"><b>note</b><span class="sep">·</span> Lite, not the full NanoKVM <span class="sep">·</span> no ATX power switching</div>
+
+---
+layout: default
+---
+
+<div class="slide-head">
   <div class="eyebrow">01 <span class="sep">/</span> topology</div>
   <h2 class="deck-title">Three hosts, one job each.</h2>
 </div>
@@ -77,7 +162,7 @@ layout: default
     <ul class="host-list">
       <li><span>os</span>Debian · apt</li>
       <li><span>cpu</span>2 vCPU's</li>
-      <li><span>ram</span>512 MB </li>
+      <li><span>ram</span>1 GB</li>
       <li><span>runs</span>adguard (fallback) · uptime-kuma · syncthing · watchtower</li>
     </ul>
   </div>
@@ -87,7 +172,7 @@ layout: default
     <ul class="host-list">
       <li><span>os</span>Debian · apt</li>
       <li><span>cpu</span>2 vCPU's</li>
-      <li><span>ram</span>512 MB </li>
+      <li><span>ram</span>1 GB</li>
       <li><span>runs</span>uptime-kuma · syncthing · watchtower</li>
     </ul>
   </div>
