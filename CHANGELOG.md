@@ -1,3 +1,10 @@
+## [1.31.2](https://github.com/martynvdijke/slides/compare/v1.31.1...v1.31.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **live:** keep correct answers on presenter surfaces ([6544705](https://github.com/martynvdijke/slides/commit/6544705fc83838c986090ac9495ae3f969b6394e))
+
 ## [1.31.1](https://github.com/martynvdijke/slides/compare/v1.31.0...v1.31.1) (2026-12-11)
 
 
