@@ -1,3 +1,15 @@
+# [1.31.0](https://github.com/martynvdijke/slides/compare/v1.30.0...v1.31.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* **homelab:** replace missing maintenance photo with repair log ([5fde5e0](https://github.com/martynvdijke/slides/commit/5fde5e0bda56fa66b2730ac7f06c63e91c153551))
+
+
+### Features
+
+* add pics ([0bfe275](https://github.com/martynvdijke/slides/commit/0bfe2759109fdce153ddeb54ee84ea6451b3eed3))
+
 # [1.30.0](https://github.com/martynvdijke/slides/compare/v1.29.3...v1.30.0) (2026-12-11)
 
 
