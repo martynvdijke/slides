@@ -213,8 +213,7 @@ func main() {
 	mux.HandleFunc("GET /index.html", func(w http.ResponseWriter, r *http.Request) {
 		f, err := os.Open(filepath.Join(decksDir, "index.html"))
 		if err != nil {
-			r.URL.Path = "/index.html"
-			staticHandler.ServeHTTP(w, r)
+			http.Error(w, "No built deck index found — run npm run build.", http.StatusNotFound)
 			return
 		}
 		defer f.Close()

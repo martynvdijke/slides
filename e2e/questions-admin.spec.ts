@@ -50,6 +50,9 @@ test.describe('admin question queue', () => {
     await admin.locator('[data-view="questions"]').click()
     await expect(admin.locator('#questions-list .q-row', { hasText: 'Queue A' })).toBeVisible({ timeout: 10000 })
     expect(await questionPrompts(admin)).toEqual(['Queue A', 'Queue B', 'Queue C'])
+    // The two timing controls have distinct, self-explanatory labels.
+    await expect(admin.locator('label[for="aq-duration"]')).toContainText(/auto-close timer/i)
+    await expect(admin.locator('label[for="aq-timelimit"]')).toContainText(/answer time limit/i)
 
     // Move A below B with the row's ↓ control, then re-read from the API.
     await admin
@@ -105,13 +108,15 @@ test.describe('admin question queue', () => {
 
     const adminCtx = await browser.newContext()
     const admin = await adminCtx.newPage()
-    admin.on('dialog', (d) => d.accept())
     await signInAdmin(admin)
     await selectEvent(admin, ev.name)
     await admin.locator('[data-view="questions"]').click()
     const row = admin.locator('#questions-list .q-row', { hasText: 'Delete me' })
     await expect(row).toBeVisible({ timeout: 10000 })
     await row.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(admin.locator('#dialog-confirm')).toBeVisible()
+    await expect(admin.locator('#confirm-msg')).toContainText('Delete me')
+    await admin.locator('#btn-confirm-ok').click()
     await expect(admin.locator('#questions-list')).not.toContainText('Delete me', { timeout: 10000 })
     await expect(admin.locator('#questions-list')).toContainText('Keep me')
 
@@ -134,6 +139,9 @@ test.describe('admin question queue', () => {
     await expect(aud.locator('#live-card .prompt')).toContainText('Keep me', { timeout: 15000 })
 
     await admin.locator('#questions-list .q-row', { hasText: 'Keep me' }).getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(admin.locator('#dialog-confirm')).toBeVisible()
+    await expect(admin.locator('#confirm-msg')).toContainText('Keep me')
+    await admin.locator('#btn-confirm-ok').click()
     await expect(admin.locator('#questions-list')).not.toContainText('Keep me', { timeout: 10000 })
     await expect(aud.locator('#live-card')).toContainText('Waiting for the host', { timeout: 15000 })
     const state = await (await request.get(`/api/events/${ev.code}/state`)).json()

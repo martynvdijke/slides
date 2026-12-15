@@ -109,8 +109,10 @@ test.describe('post-event recap', () => {
     await expect(admin.locator('#rc-preview')).toContainText('Say hi')
     await expect(admin.locator('#rc-preview-meta')).toContainText(/Recipients: .*attendee@example\.com/)
 
-    admin.on('dialog', (dialog) => dialog.accept())
     await admin.locator('#btn-recap-send').click()
+    await expect(admin.locator('#dialog-confirm')).toBeVisible()
+    await expect(admin.locator('#confirm-msg')).toContainText(ev.name)
+    await admin.locator('#btn-confirm-ok').click()
     await expect(admin.locator('#rc-send-status')).toContainText('Sent 1', { timeout: 15000 })
 
     // The fake SMTP inbox holds exactly one message for the subscriber.

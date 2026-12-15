@@ -27,8 +27,8 @@ body{background:var(--bg);color:var(--text)}
 .nav-group-label:first-child{padding-top:6px}
 .nav-divider{height:1px;background:var(--border);margin:8px 6px}
 .admin-nav button.active{font-weight:700}
-/* workspace disabled hint */
-.admin-nav button[data-workspace][aria-disabled="true"]{opacity:.45;pointer-events:none}
+/* inline hint shown when a workspace section is opened without an event */
+.workspace-hint{border:1px solid rgba(79,124,255,.34);background:var(--accent-soft);color:var(--text);border-radius:12px;padding:12px 14px;font-size:.88rem;margin:0 0 16px}
 .admin-main{min-width:0;padding:18px 20px}
 @media(min-width:64rem){.admin-main{padding:26px 28px}}
 /* selected bar prominent */
@@ -182,6 +182,7 @@ details[open] .chev{transform:rotate(180deg)}
         </div>
         <button class="btn btn-primary" type="button" id="btn-new-event">New event</button>
       </div>
+      <p id="workspace-hint" class="workspace-hint hidden" role="status" aria-live="polite"></p>
 
       <div id="create-event-wrap" class="glass card-pad hidden mb-4">
         <h2 class="section-title">Create event</h2>
@@ -304,10 +305,18 @@ details[open] .chev{transform:rotate(180deg)}
             <summary><span>Timing &amp; visibility</span><span class="chev">▾</span></summary>
             <div class="details-body">
               <div id="aq-timing-wrap" class="form-row cols2">
-                <div class="field"><label for="aq-duration">Timer</label><select id="aq-duration" class="select"><option value="0">Untimed</option><option value="5">5s</option><option value="10">10s</option><option value="15">15s</option><option value="30">30s</option><option value="45">45s</option><option value="60">60s</option><option value="90">90s</option><option value="120">120s</option><option value="180">180s</option></select></div>
-                <label class="inline gap-2 cursor-pointer" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="aq-auto-reveal"> <span class="text-[0.88rem]">Auto-reveal results</span></label>
+                <div class="field">
+                  <label for="aq-duration">Auto-close timer</label>
+                  <select id="aq-duration" class="select" aria-describedby="aq-duration-hint"><option value="0">Untimed</option><option value="5">5s</option><option value="10">10s</option><option value="15">15s</option><option value="30">30s</option><option value="45">45s</option><option value="60">60s</option><option value="90">90s</option><option value="120">120s</option><option value="180">180s</option></select>
+                  <span id="aq-duration-hint" class="text-[#9AA0B8] text-[0.78rem]">Closes the question after this long.</span>
+                </div>
+                <label class="inline gap-2 cursor-pointer" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="aq-auto-reveal"> <span class="text-[0.88rem]">Auto-reveal results when the timer ends</span></label>
               </div>
-              <div class="field"><label for="aq-timelimit">Time limit (seconds — 0 = untimed)</label><input id="aq-timelimit" class="input" type="number" min="0" max="3600" step="1" value="0" placeholder="0"></div>
+              <div class="field">
+                <label for="aq-timelimit">Answer time limit (seconds — 0 = untimed)</label>
+                <input id="aq-timelimit" class="input" type="number" min="0" max="3600" step="1" value="0" placeholder="0" aria-describedby="aq-timelimit-hint">
+                <span id="aq-timelimit-hint" class="text-[#9AA0B8] text-[0.78rem]">Locks answers when time runs out; results stay hidden until you reveal them.</span>
+              </div>
               <div class="form-row cols2">
                 <label class="inline gap-2 cursor-pointer"><input type="checkbox" id="aq-feedback"> <span class="text-[0.88rem]">Is feedback</span></label>
                 <label class="inline gap-2 cursor-pointer"><input type="checkbox" id="aq-show" checked> <span class="text-[0.88rem]">Show results</span></label>

@@ -70,6 +70,30 @@
     if(desc) desc.textContent='Saved: '+(pendingActivate.defVal===0?'untimed':pendingActivate.defVal+'s')+' · Choose an override or keep saved.';
     openDialog('dialog-duration');
   }
+  var confirmResolver=null;
+  function confirmAction(opts){
+    opts=opts||{};
+    return new Promise(function(resolve){
+      var el=document.getElementById('dialog-confirm');
+      if(!el){ resolve(window.confirm(opts.message||'Are you sure?')); return; }
+      if(confirmResolver){ var prev=confirmResolver; confirmResolver=null; prev(false); }
+      var title=document.getElementById('confirm-title');
+      var msg=document.getElementById('confirm-msg');
+      var ok=document.getElementById('btn-confirm-ok');
+      if(title) title.textContent=opts.title||'Confirm';
+      if(msg) msg.textContent=opts.message||'Are you sure?';
+      if(ok){ ok.textContent=opts.confirmLabel||'Confirm'; ok.disabled=false; }
+      confirmResolver=resolve;
+      openDialog('dialog-confirm');
+      if(ok) try{ok.focus();}catch(e){}
+    });
+  }
+  function settleConfirm(ok){
+    var resolve=confirmResolver; confirmResolver=null;
+    closeDialog('dialog-confirm');
+    if(resolve) resolve(!!ok);
+  }
+  function trimText(s,n){ s=String(s||''); return s.length>n ? s.slice(0,n-1)+'…' : s; }
   function doCloneConfirm(){
     if(!pendingCloneEv) return;
     var inp=document.getElementById('clone-name-input');
@@ -192,10 +216,16 @@
     els.gateLogin.classList.toggle('hidden', which!=='login');
     els.app.classList.toggle('hidden', which!=='app');
     els.btnLogout.classList.toggle('hidden', which!=='app');
-    // workspace buttons disabled until event selected
-    var wsBtns=document.querySelectorAll('[data-workspace]');
-    var hasSel=!!state.selectedId;
-    wsBtns.forEach(function(b){ b.setAttribute('aria-disabled', hasSel?'false':'true'); b.style.opacity=hasSel?'':'0.45'; b.style.pointerEvents=hasSel?'':'none'; });
+  }
+  function hideWorkspaceHint(){
+    var h=document.getElementById('workspace-hint'); if(h) h.classList.add('hidden');
+  }
+  function showWorkspaceHint(){
+    var h=document.getElementById('workspace-hint'); if(!h) return;
+    h.textContent = (state.events && state.events.length)
+      ? 'Choose an event below to open Questions, Q&A, Slides, Results and the rest of the workspace.'
+      : 'Create an event below to open Questions, Q&A, Slides, Results and the rest of the workspace.';
+    h.classList.remove('hidden');
   }
 
   // setup & login forms
@@ -285,8 +315,15 @@
   }
   navBtns.forEach(function(b){ b.addEventListener('click', function(){
     var v=b.getAttribute('data-view');
-    // if workspace and no selection, hint
-    if(b.hasAttribute('data-workspace') && !state.selectedId){ toast('Select an event first','err'); setView('events'); return; }
+    // Workspace sections need a selected event: stay reachable, route to Events
+    // and explain what to do inline rather than disabling the nav item.
+    if(b.hasAttribute('data-workspace') && !state.selectedId){
+      setView('events');
+      showWorkspaceHint();
+      if(window.innerWidth<=760) toggleDrawer(false);
+      return;
+    }
+    hideWorkspaceHint();
     setView(v);
     if(window.innerWidth<=760) toggleDrawer(false);
   }); });
@@ -317,10 +354,6 @@
       if(state.events.length && !state.selectedId) selectEvent(state.events[0].id);
       else if(state.selectedId) updateSelectedBar();
       else { showGate('app'); }
-      // keep workspace disabled state in sync
-      var wsBtns=document.querySelectorAll('[data-workspace]');
-      var hasSel=!!state.selectedId;
-      wsBtns.forEach(function(b){ b.setAttribute('aria-disabled', hasSel?'false':'true'); b.style.opacity=hasSel?'':'0.45'; b.style.pointerEvents=hasSel?'':'none'; });
     }).catch(function(err){ var loadingEl2=document.getElementById('events-loading'); if(loadingEl2) loadingEl2.classList.add('hidden'); if(err.code!==401) toast('Could not load events','err'); var root2=els.eventsList; if(root2 && !root2.childNodes.length){ var er=document.createElement('div'); er.className='empty-state'; er.innerHTML='<div class="empty-icon">!</div><div style="font-weight:700">Could not load events</div><div style="font-size:.82rem">Check your connection and try again.</div>'; root2.appendChild(er);} });
   }
   function renderEvents(list){
@@ -354,6 +387,7 @@
   }
   function selectEvent(id){
     state.selectedId=id;
+    hideWorkspaceHint();
     updateSelectedBar();
     renderEvents(state.events);
     // load all panels data
@@ -373,9 +407,6 @@
   }
   function updateSelectedBar(){
     var ev=state.events.find(function(e){return e.id===state.selectedId});
-    var wsBtns=document.querySelectorAll('[data-workspace]');
-    var hasSel=!!ev;
-    wsBtns.forEach(function(b){ b.setAttribute('aria-disabled', hasSel?'false':'true'); b.style.opacity=hasSel?'':'0.45'; b.style.pointerEvents=hasSel?'':'none'; });
     if(!ev){
       els.selectedBar.classList.add('hidden');
       els.selectedBar.classList.remove('is-live');
@@ -414,8 +445,17 @@
 
   document.getElementById('btn-delete-event').addEventListener('click', function(){
     if(!state.selectedId) return;
-    if(!confirm('Delete this event and all its data?')) return;
-    api('/api/admin/events/'+state.selectedId,{method:'DELETE'}).then(function(){ toast('Event deleted'); state.selectedId=null; els.selectedBar.classList.add('hidden'); loadEvents(); }).catch(function(err){ toast(err.message||'Delete failed','err'); });
+    var id=state.selectedId;
+    var ev=state.events.find(function(e){return e.id===id});
+    var name=ev && ev.name ? '“'+ev.name+'”' : 'this event';
+    confirmAction({
+      title:'Delete event',
+      message:'Delete '+name+'? This permanently removes its questions, answers, Q&A, slides and settings. This cannot be undone.',
+      confirmLabel:'Delete event'
+    }).then(function(ok){
+      if(!ok) return;
+      return api('/api/admin/events/'+id,{method:'DELETE'}).then(function(){ toast('Event deleted'); state.selectedId=null; els.selectedBar.classList.add('hidden'); loadEvents(); }).catch(function(err){ toast(err.message||'Delete failed','err'); });
+    });
   });
   document.getElementById('btn-export').addEventListener('click', function(){
     if(!state.selectedId) return;
@@ -746,7 +786,16 @@
         actions.appendChild(bClose);
       }
       var bDel=document.createElement('button'); bDel.className='btn btn-ghost btn-small'; bDel.type='button'; bDel.textContent='Delete'; bDel.style.color='#F87171';
-      bDel.addEventListener('click', function(){ if(!confirm('Delete question?')) return; api('/api/admin/events/'+state.selectedId+'/questions/'+q.id,{method:'DELETE'}).then(function(){ toast('Deleted'); loadQuestions(state.selectedId); }).catch(function(err){ toast(err.message||'Delete failed','err'); }); });
+      bDel.addEventListener('click', function(){
+        confirmAction({
+          title:'Delete question',
+          message:'Delete “'+trimText(q.prompt,90)+'”? Its answers are removed too. This cannot be undone.',
+          confirmLabel:'Delete question'
+        }).then(function(ok){
+          if(!ok) return;
+          return api('/api/admin/events/'+state.selectedId+'/questions/'+q.id,{method:'DELETE'}).then(function(){ toast('Deleted'); loadQuestions(state.selectedId); }).catch(function(err){ toast(err.message||'Delete failed','err'); });
+        });
+      });
       var bUp=document.createElement('button'); bUp.className='btn btn-ghost btn-small'; bUp.type='button'; bUp.textContent='↑'; bUp.title='Move up'; bUp.setAttribute('aria-label','Move up');
       bUp.addEventListener('click', function(){ moveQuestion(q, -1, list); });
       var bDown=document.createElement('button'); bDown.className='btn btn-ghost btn-small'; bDown.type='button'; bDown.textContent='↓'; bDown.title='Move down'; bDown.setAttribute('aria-label','Move down');
@@ -905,7 +954,16 @@
         actions.appendChild(b);
       });
       var bDel=document.createElement('button'); bDel.className='btn btn-ghost btn-small'; bDel.type='button'; bDel.textContent='Delete'; bDel.style.color='#F87171';
-      bDel.addEventListener('click', function(){ if(!confirm('Delete?')) return; api('/api/admin/events/'+state.selectedId+'/qa/'+q.id,{method:'DELETE'}).then(function(){ toast('Deleted'); loadQA(state.selectedId); }).catch(function(err){ toast(err.message||'Delete failed','err'); }); });
+      bDel.addEventListener('click', function(){
+        confirmAction({
+          title:'Delete Q&A question',
+          message:'Delete “'+trimText(q.body,90)+'” from '+(q.author||'Anonymous')+'? This removes it for everyone and cannot be undone.',
+          confirmLabel:'Delete question'
+        }).then(function(ok){
+          if(!ok) return;
+          return api('/api/admin/events/'+state.selectedId+'/qa/'+q.id,{method:'DELETE'}).then(function(){ toast('Deleted'); loadQA(state.selectedId); }).catch(function(err){ toast(err.message||'Delete failed','err'); });
+        });
+      });
       actions.appendChild(bDel);
       card.appendChild(body); card.appendChild(meta); card.appendChild(actions); root.appendChild(card);
     });
@@ -980,7 +1038,16 @@
       info.appendChild(t); info.appendChild(sub);
       var a=document.createElement('a'); a.className='btn btn-ghost btn-small'; a.href=p.url; a.textContent='Open'; a.target='_blank';
       var bDel=document.createElement('button'); bDel.className='btn btn-ghost btn-small'; bDel.type='button'; bDel.textContent='Delete'; bDel.style.color='#F87171';
-      bDel.addEventListener('click', function(){ if(!confirm('Delete presentation?')) return; api('/api/admin/events/'+state.selectedId+'/presentations/'+p.id,{method:'DELETE'}).then(function(){ toast('Deleted'); loadSlides(state.selectedId); }).catch(function(err){ toast(err.message||'Delete failed','err'); }); });
+      bDel.addEventListener('click', function(){
+        confirmAction({
+          title:'Delete presentation',
+          message:'Delete “'+trimText(p.title||p.filename,90)+'”? The uploaded file is removed and attendees can no longer open it. This cannot be undone.',
+          confirmLabel:'Delete presentation'
+        }).then(function(ok){
+          if(!ok) return;
+          return api('/api/admin/events/'+state.selectedId+'/presentations/'+p.id,{method:'DELETE'}).then(function(){ toast('Deleted'); loadSlides(state.selectedId); }).catch(function(err){ toast(err.message||'Delete failed','err'); });
+        });
+      });
       row.appendChild(info); row.appendChild(a); row.appendChild(bDel); root.appendChild(row);
     });
   }
@@ -1568,12 +1635,20 @@
   document.getElementById('btn-recap-send').addEventListener('click', function(){
     if(!state.selectedId) return toast('Select an event first','err');
     var btn=this; var st=document.getElementById('rc-send-status');
-    if(!confirm('Send the recap email to all recipients now?')) return;
-    btn.disabled=true; st.textContent='Sending…';
-    api('/api/admin/events/'+state.selectedId+'/recap/send',{method:'POST', body:JSON.stringify({})}).then(function(j){
-      st.textContent='Sent '+j.sent+' · failed '+j.failed+' · skipped '+j.skipped+(j.truncated?(' · capped at '+j.cap):'');
-      toast(j.failed?('Recap sent with '+j.failed+' failure(s)'):'Recap sent');
-    }).catch(function(err){ st.textContent=''; toast(err.message||'Send failed','err'); }).finally(function(){ btn.disabled=false; });
+    var ev=state.events.find(function(e){return e.id===state.selectedId});
+    var name=ev && ev.name ? '“'+ev.name+'”' : 'the selected event';
+    confirmAction({
+      title:'Send recap email',
+      message:'Send the recap email for '+name+' to all opted-in attendees now? This cannot be undone.',
+      confirmLabel:'Send recap'
+    }).then(function(ok){
+      if(!ok) return;
+      btn.disabled=true; st.textContent='Sending…';
+      return api('/api/admin/events/'+state.selectedId+'/recap/send',{method:'POST', body:JSON.stringify({})}).then(function(j){
+        st.textContent='Sent '+j.sent+' · failed '+j.failed+' · skipped '+j.skipped+(j.truncated?(' · capped at '+j.cap):'');
+        toast(j.failed?('Recap sent with '+j.failed+' failure(s)'):'Recap sent');
+      }).catch(function(err){ st.textContent=''; toast(err.message||'Send failed','err'); }).finally(function(){ btn.disabled=false; });
+    });
   });
 
   // branding / analytics / otel
@@ -1684,6 +1759,12 @@
     var bc=document.getElementById('btn-duration-cancel'); if(bc) bc.addEventListener('click', function(){ closeDialog('dialog-duration'); pendingActivate.q=null; });
     var bok=document.getElementById('btn-duration-confirm'); if(bok) bok.addEventListener('click', doDurationConfirm);
   }
+  var elConfirm=document.getElementById('dialog-confirm');
+  if(elConfirm){
+    elConfirm.addEventListener('click', function(e){ if(e.target===elConfirm) settleConfirm(false); });
+    var bcc=document.getElementById('btn-confirm-cancel'); if(bcc) bcc.addEventListener('click', function(){ settleConfirm(false); });
+    var bokc=document.getElementById('btn-confirm-ok'); if(bokc) bokc.addEventListener('click', function(){ settleConfirm(true); });
+  }
   // drawer wiring
   var btnToggle=document.getElementById('btn-nav-toggle');
   var overlay=document.getElementById('nav-overlay');
@@ -1698,6 +1779,7 @@
       // close any open dialog first
       var d1=document.getElementById('dialog-clone'); if(d1 && !d1.classList.contains('hidden')){ closeDialog('dialog-clone'); return; }
       var d2=document.getElementById('dialog-duration'); if(d2 && !d2.classList.contains('hidden')){ closeDialog('dialog-duration'); return; }
+      var d3=document.getElementById('dialog-confirm'); if(d3 && !d3.classList.contains('hidden')){ settleConfirm(false); return; }
       var side=document.getElementById('admin-side'); if(side && side.classList.contains('open')){ toggleDrawer(false); return; }
       return;
     }

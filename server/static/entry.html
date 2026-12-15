@@ -53,6 +53,7 @@
     <span class="eyebrow"><i aria-hidden="true"></i> Slides</span>
     <h1 id="entry-title" class="font-extrabold tracking-[-0.04em] leading-[0.95] mt-3 mb-2" style="font-size:clamp(2rem,5vw,3rem);font-family:var(--font-display)">Host or join</h1>
     <p class="text-[0.95rem] leading-[1.6] m-0" style="color:var(--muted);max-width:52ch">Hosts manage events · Participants join with a 5-character room code. No app needed.</p>
+    <div class="mt-4"><a class="btn btn-ghost btn-small" href="#how">How it works</a></div>
   </section>
 
   <section class="two-col pb-6" aria-label="Choose your path">
@@ -89,6 +90,29 @@
         <button id="entry-join-btn" class="btn btn-primary w-full justify-center" type="submit" style="min-height:48px;font-size:1rem">Join room <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 12h14"/><path d="M13 5l7 7-7 7"/></svg></button>
         <p id="entry-join-hint" class="text-[0.78rem] m-0 text-center" style="color:var(--muted)">Or <a class="underline decoration-white/20 underline-offset-4 hover:decoration-white/40" href="/join">go to full join page</a> — same code, bigger keypad.</p>
       </form>
+    </div>
+  </section>
+
+  <section id="how" class="two-col pb-8" aria-labelledby="how-title">
+    <div class="glass card-pad">
+      <h2 id="how-title" class="section-title">How it works — for your audience</h2>
+      <p class="section-sub">One link. Opens on any phone. No login.</p>
+      <ol class="mt-4 pl-[18px] leading-[1.7] list-decimal space-y-1" style="color:var(--muted)">
+        <li>Scan the QR on the big screen or open <span class="kbd">/e/CODE</span></li>
+        <li>Answer live — polls, stars, open text, word clouds</li>
+        <li>Ask questions and up-vote the best ones</li>
+        <li>Grab slides &amp; leave feedback when the host opens it</li>
+      </ol>
+    </div>
+    <div class="glass card-pad">
+      <h2 class="section-title">For hosts</h2>
+      <p class="section-sub">Create an event in 20 seconds. Project with confidence.</p>
+      <ul class="mt-4 pl-[18px] leading-[1.7] list-disc space-y-1" style="color:var(--muted)">
+        <li>Live projector view at <span class="kbd">/live/CODE</span> with giant typography</li>
+        <li>Activate questions one at a time — results animate in real time</li>
+        <li>Moderate Q&amp;A, manage slides, export CSV</li>
+      </ul>
+      <div class="mt-[18px]"><a class="btn btn-primary btn-small" href="/admin">Open host dashboard</a></div>
     </div>
   </section>
 

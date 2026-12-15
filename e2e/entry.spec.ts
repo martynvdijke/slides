@@ -14,6 +14,10 @@ test.describe('entry page', () => {
     await expect(page.locator('#entry-room-code')).toBeVisible()
     // Browse decks link
     await expect(page.getByRole('link', { name: /browse decks/i }).first()).toBeVisible()
+    // Onboarding copy folded in from the old landing page
+    await expect(page.getByRole('link', { name: /how it works/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /for your audience/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /for hosts/i })).toBeVisible()
   })
 
   test('room code input navigates to /join?room=CODE', async ({ page, request }) => {

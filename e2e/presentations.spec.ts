@@ -33,7 +33,6 @@ test.describe('presentations', () => {
 
     const adminCtx = await browser.newContext()
     const admin = await adminCtx.newPage()
-    admin.on('dialog', (dialog) => dialog.accept())
     await signInAdmin(admin)
     await selectEvent(admin, ev.name)
     await admin.locator('[data-view="slides"]').click()
@@ -90,6 +89,9 @@ test.describe('presentations', () => {
     // Delete through the owning event's panel.
     const row = admin.locator('#slides-list > div', { hasText: 'E2E Deck' })
     await row.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(admin.locator('#dialog-confirm')).toBeVisible()
+    await expect(admin.locator('#confirm-msg')).toContainText('E2E Deck')
+    await admin.locator('#btn-confirm-ok').click()
     await expect(admin.locator('#slides-list')).toContainText('No presentations yet.', { timeout: 10000 })
     await expect
       .poll(
