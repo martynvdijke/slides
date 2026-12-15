@@ -1,3 +1,10 @@
+# [1.32.0](https://github.com/martynvdijke/slides/compare/v1.31.5...v1.32.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** add onboarding, clear timer labels and styled confirmations ([5ce9a30](https://github.com/martynvdijke/slides/commit/5ce9a308ed0c0267774ffaaec47a7128904eafa3))
+
 ## [1.31.5](https://github.com/martynvdijke/slides/compare/v1.31.4...v1.31.5) (2026-12-15)
 
 
