@@ -1,3 +1,10 @@
+## [1.31.5](https://github.com/martynvdijke/slides/compare/v1.31.4...v1.31.5) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#54](https://github.com/martynvdijke/slides/issues/54)) ([2159eb2](https://github.com/martynvdijke/slides/commit/2159eb21c084a1c1da94d09601769e1bdbc72086))
+
 ## [1.31.4](https://github.com/martynvdijke/slides/compare/v1.31.3...v1.31.4) (2026-12-14)
 
 ## [1.31.3](https://github.com/martynvdijke/slides/compare/v1.31.2...v1.31.3) (2026-12-14)
