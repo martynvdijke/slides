@@ -1,3 +1,5 @@
+## [1.32.1](https://github.com/martynvdijke/slides/compare/v1.32.0...v1.32.1) (2026-12-17)
+
 # [1.32.0](https://github.com/martynvdijke/slides/compare/v1.31.5...v1.32.0) (2026-12-15)
 
 
