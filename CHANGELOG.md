@@ -1,3 +1,11 @@
+## [1.32.2](https://github.com/martynvdijke/slides/compare/v1.32.1...v1.32.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** add @slidev/addon-comark for MDC decks ([d661604](https://github.com/martynvdijke/slides/commit/d661604ff7a7997275f4e6076e8df5ccac5dade9))
+* **deps:** update all non-major dependencies ([64ae1e2](https://github.com/martynvdijke/slides/commit/64ae1e2052567077683fcf90dc92c4a4a70efb5b))
+
 ## [1.32.1](https://github.com/martynvdijke/slides/compare/v1.32.0...v1.32.1) (2026-12-17)
 
 # [1.32.0](https://github.com/martynvdijke/slides/compare/v1.31.5...v1.32.0) (2026-12-15)
