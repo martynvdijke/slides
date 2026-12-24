@@ -325,6 +325,7 @@ the public (opt-in) results page at `/results/{code}`.
 | `CORS_ORIGINS` | — | Comma-separated origins allowed credentialed cross-origin admin calls (e.g. your GitHub Pages origin). `*` reflects any origin read-only |
 | `COOKIE_SAMESITE` | `lax` | Session cookie `SameSite` (`lax`, `strict` or `none`); use `none` for cross-site |
 | `COOKIE_SECURE` | `false` | Force `Secure` cookies (implied by `COOKIE_SAMESITE=none`) |
+| `SLIDES_MCP_TOKEN` | — | Bearer token for the read-only MCP server at `POST /api/mcp`; empty disables it |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_*` | — | OpenTelemetry (env overrides admin settings) |
 
 Umami and OTel can also be configured in the admin panel; environment
@@ -375,6 +376,62 @@ anti-forgery `state` cookie, and issues the same session cookie as a local login
 (cleared by `GET /api/auth/oidc/logout`). Once signed in on the all-in-one
 container, the in-slide [presenter panel](#presenter-panel) reuses that session
 automatically.
+
+### MCP server
+
+Slides exposes a read-only [Model Context Protocol](https://modelcontextprotocol.io/)
+server over Streamable HTTP at `POST /api/mcp` (JSON-RPC 2.0). It is operator
+access to the whole dataset and is **only** authenticated with a bearer token
+from `SLIDES_MCP_TOKEN`:
+
+```
+Authorization: Bearer <SLIDES_MCP_TOKEN>
+```
+
+Session cookies, CSRF tokens and the OIDC login are not accepted on this route.
+When `SLIDES_MCP_TOKEN` is empty the endpoint is disabled and answers 401. Set
+it as an environment variable / compose secret; missing or wrong tokens get
+`401` JSON with `WWW-Authenticate: Bearer`. Only `POST` is allowed (`405` +
+`Allow: POST` for other methods).
+
+Available read-only tools (each accepts `event_id` or `event_code` to scope by
+event, and a clamped `limit` of 1–500, default 100):
+
+| Tool | Description |
+|---|---|
+| `list_events` | Events with status, feature flags and question/QA counters; filter by `status` or `q` |
+| `get_event_state` | Current live state: event, active question with results, Q&A, feedback, leaderboard, slide |
+| `get_event_report` | End-of-event report data: stats, questions/feedback with tallies and NPS, Q&A, leaderboard |
+| `get_event_leaderboard` | Top quiz scorers for one event |
+| `list_questions` | Questions with options, status and results; filter by `kind`, `status`, `mode`, `include_feedback` |
+| `list_qa` | Q&A entries ordered by votes; filter by `status` (pending, approved, answered, hidden) |
+
+No write tools exist. Responses never include session tokens, FCM tokens,
+participant tokens, recap emails or user credentials.
+
+Example OpenCode remote MCP configuration:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "slides": {
+        "type": "remote",
+        "url": "https://slides.vandijke.xyz/api/mcp",
+        "headers": {
+          "Authorization": "Bearer {file:/root/.config/opencode/secrets/slides_mcp_token}"
+        },
+        "oauth": false,
+        "disabled": false,
+        "codemode": false
+      }
+    }
+  }
+}
+```
+
+Put the same value as `SLIDES_MCP_TOKEN` in the referenced secret file and keep
+it readable only by its owner (`chmod 600`).
 
 ### Storage model
 

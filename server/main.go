@@ -118,6 +118,18 @@ func main() {
 	// ── Uploaded question media (public inline, UUID file names) ──
 	mux.HandleFunc("GET /media/{name}", handlers.ServeMedia)
 
+	// ── Read-only MCP server (Streamable HTTP, JSON-RPC 2.0) ──
+	// Bearer-token only (SLIDES_MCP_TOKEN); deliberately outside the admin
+	// cookie/CSRF auth so machine clients can reach it. Non-POST methods are
+	// routed to the same handler so they get a JSON 405 + Allow: POST instead
+	// of falling through to the SPA. A methodless "/api/mcp" pattern would
+	// conflict with the "GET /" fallback, hence one pattern per method.
+	mcpHandler := handlers.MCPAuth(http.HandlerFunc(handlers.HandleMCP))
+	mux.Handle("POST /api/mcp", mcpHandler)
+	for _, method := range []string{"GET", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} {
+		mux.Handle(method+" /api/mcp", mcpHandler)
+	}
+
 	// ── Admin API (session required) ──
 	adminMux := http.NewServeMux()
 	adminMux.HandleFunc("GET /api/admin/events", handlers.AdminListEvents)
