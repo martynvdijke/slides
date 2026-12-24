@@ -1,3 +1,10 @@
+# [1.33.0](https://github.com/martynvdijke/slides/compare/v1.32.3...v1.33.0) (2026-12-24)
+
+
+### Features
+
+* **mcp:** add read-only MCP server ([#58](https://github.com/martynvdijke/slides/issues/58)) ([17572f1](https://github.com/martynvdijke/slides/commit/17572f1dce89c8622d1d2bf3acb094d686ef8a7d))
+
 ## [1.32.3](https://github.com/martynvdijke/slides/compare/v1.32.2...v1.32.3) (2026-12-23)
 
 ## [1.32.2](https://github.com/martynvdijke/slides/compare/v1.32.1...v1.32.2) (2026-12-23)
