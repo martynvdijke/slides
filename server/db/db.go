@@ -929,6 +929,24 @@ func GetUserByID(id int64) (*User, error) {
 	return u, nil
 }
 
+// GetFirstAdminUser returns the earliest admin account. The MCP bearer token is
+// an operator/admin credential with no per-user identity, so admin-scoped
+// actions that need a user (push registrations) act as this account.
+func GetFirstAdminUser() (*User, error) {
+	u := &User{}
+	var ca string
+	var email sql.NullString
+	err := DB.QueryRow("SELECT id, username, password_hash, role, email, created_at FROM users WHERE role='admin' ORDER BY id ASC LIMIT 1").Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &email, &ca)
+	if err != nil {
+		return nil, err
+	}
+	if email.Valid {
+		u.Email = email.String
+	}
+	u.CreatedAt = parseTimePragmatic(ca)
+	return u, nil
+}
+
 func GetUserByEmail(email string) (*User, error) {
 	u := &User{}
 	var ca string

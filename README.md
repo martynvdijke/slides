@@ -325,7 +325,7 @@ the public (opt-in) results page at `/results/{code}`.
 | `CORS_ORIGINS` | — | Comma-separated origins allowed credentialed cross-origin admin calls (e.g. your GitHub Pages origin). `*` reflects any origin read-only |
 | `COOKIE_SAMESITE` | `lax` | Session cookie `SameSite` (`lax`, `strict` or `none`); use `none` for cross-site |
 | `COOKIE_SECURE` | `false` | Force `Secure` cookies (implied by `COOKIE_SAMESITE=none`) |
-| `SLIDES_MCP_TOKEN` | — | Bearer token for the read-only MCP server at `POST /api/mcp`; empty disables it |
+| `SLIDES_MCP_TOKEN` | — | Bearer token for the admin-scoped MCP server at `POST /api/mcp`; empty disables it |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_*` | — | OpenTelemetry (env overrides admin settings) |
 
 Umami and OTel can also be configured in the admin panel; environment
@@ -379,7 +379,7 @@ automatically.
 
 ### MCP server
 
-Slides exposes a read-only [Model Context Protocol](https://modelcontextprotocol.io/)
+Slides exposes an admin-scoped [Model Context Protocol](https://modelcontextprotocol.io/)
 server over Streamable HTTP at `POST /api/mcp` (JSON-RPC 2.0). It is operator
 access to the whole dataset and is **only** authenticated with a bearer token
 from `SLIDES_MCP_TOKEN`:
@@ -406,8 +406,27 @@ event, and a clamped `limit` of 1–500, default 100):
 | `list_questions` | Questions with options, status and results; filter by `kind`, `status`, `mode`, `include_feedback` |
 | `list_qa` | Q&A entries ordered by votes; filter by `status` (pending, approved, answered, hidden) |
 
-No write tools exist. Responses never include session tokens, FCM tokens,
-participant tokens, recap emails or user credentials.
+Admin-scoped write tools reuse the existing admin handlers, validation and
+side effects (bearer token maps to the admin role; participant cookies are never
+accepted):
+
+| Area | Tools |
+|---|---|
+| Events | `create_event`, `update_event`, `delete_event`, `clone_event` |
+| Questions | `create_question`, `update_question`, `delete_question`, `upload_question_media`, `activate_question`, `close_question`, `reorder_questions`, `next_question`, `reveal_question`, `set_podium` |
+| Live slide | `set_live_slide` |
+| Moderation | `update_answer`, `update_qa`, `delete_qa` |
+| Presentations | `upload_presentation`, `delete_presentation` |
+| Recap | `send_recap`, `delete_recap_subscription` |
+| Deck | `sync_deck` |
+| Push | `register_push_token`, `unregister_push_token` |
+| Safe settings | `update_branding_settings`, `update_analytics_settings`, `update_filter_settings`, `update_recap_settings` |
+
+Setup/login/reset, participant join/answer/Q&A/vote/subscribe flows, email,
+webhook and OTel secrets, push test sends and secret settings are not exposed.
+Responses never include session tokens, FCM tokens, participant tokens, user
+credentials or SMTP/webhook/OTel secrets; recap send results mask recipient
+addresses.
 
 Example OpenCode remote MCP configuration:
 

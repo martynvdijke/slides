@@ -391,12 +391,17 @@ func TestMCP_Lifecycle(t *testing.T) {
 			t.Errorf("tool %s schema should disallow additionalProperties", tool.Name)
 		}
 	}
-	if len(list.Tools) < 5 || len(list.Tools) > 6 {
-		t.Errorf("expected 5-6 read-only tools, got %d", len(list.Tools))
+	if len(list.Tools) < 6 {
+		t.Errorf("expected at least 6 read tools, got %d", len(list.Tools))
 	}
 	for _, want := range []string{"list_events", "get_event_state", "get_event_report", "get_event_leaderboard", "list_questions", "list_qa"} {
 		if !names[want] {
 			t.Errorf("tools/list missing %s", want)
+		}
+	}
+	for _, want := range []string{"create_event", "update_event", "delete_event", "create_question", "update_question", "delete_question", "set_live_slide", "update_answer", "update_qa", "delete_qa", "upload_presentation", "delete_presentation", "send_recap", "sync_deck", "register_push_token", "update_branding_settings"} {
+		if !names[want] {
+			t.Errorf("tools/list missing write tool %s", want)
 		}
 	}
 }

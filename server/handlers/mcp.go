@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
@@ -46,7 +47,7 @@ func MCPAuth(next http.Handler) http.Handler {
 			})
 			return
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(withMCPPrincipal(r.Context(), mcpPrincipal{Admin: true})))
 	})
 }
 
@@ -152,7 +153,7 @@ func HandleMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, rpcErr := dispatchMCP(req)
+	result, rpcErr := dispatchMCP(withMCPHost(r.Context(), r.Host), req)
 	if rpcErr != nil {
 		writeJSON(w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: rpcErr})
 		return
@@ -190,7 +191,7 @@ func mcpNegotiateProtocol(req rpcRequest) string {
 	return mcpLegacyProtocol
 }
 
-func dispatchMCP(req rpcRequest) (any, *rpcError) {
+func dispatchMCP(ctx context.Context, req rpcRequest) (any, *rpcError) {
 	switch req.Method {
 	case "initialize":
 		version := mcpLegacyProtocol
@@ -209,7 +210,7 @@ func dispatchMCP(req rpcRequest) (any, *rpcError) {
 				"name":    mcpServerName,
 				"version": mcpServerVersion,
 			},
-			"instructions": "Read-only access to the Slides meetup database: events, live state, questions and results, Q&A, leaderboard and end-of-event reports. Use list_events to discover events (by numeric event_id or code), then get_event_state, get_event_report, get_event_leaderboard, list_questions or list_qa scoped to an event. No write operations are exposed.",
+			"instructions": "Admin-scoped access to the Slides meetup database: read events, live state, questions and results, Q&A, leaderboard and end-of-event reports, and manage events, questions, slides, Q&A, presentations, recaps, decks, push registrations and safe settings. Use list_events to discover events (by numeric event_id or code), then get_event_state, get_event_report, get_event_leaderboard, list_questions or list_qa scoped to an event. Write tools require the admin-scoped bearer token.",
 		}, nil
 
 	case "ping":
@@ -229,7 +230,7 @@ func dispatchMCP(req rpcRequest) (any, *rpcError) {
 		if !mcpToolExists(params.Name) {
 			return nil, &rpcError{Code: -32602, Message: fmt.Sprintf("unknown tool: %s", params.Name)}
 		}
-		result, err := mcpCallTool(params.Name, params.Arguments)
+		result, err := mcpCallTool(ctx, params.Name, params.Arguments)
 		if err != nil {
 			return mcpToolErrorResult(err.Error()), nil
 		}
@@ -304,7 +305,7 @@ func mcpEventScopedSchema(extra map[string]any, required ...string) map[string]a
 }
 
 func mcpToolDefinitions() []map[string]any {
-	return []map[string]any{
+	return append([]map[string]any{
 		{
 			"name":        "list_events",
 			"description": "List events with their status, question/QA counters and feature flags. Supports filtering by status and a case-insensitive text match on name or code.",
@@ -370,7 +371,7 @@ func mcpToolDefinitions() []map[string]any {
 				"limit": mcpLimitSchema(),
 			}),
 		},
-	}
+	}, mcpWriteToolDefinitions()...)
 }
 
 func mcpToolExists(name string) bool {
@@ -438,7 +439,7 @@ func resolveMCPEvent(eventID int64, eventCode string) (*db.Event, error) {
 	return ev, nil
 }
 
-func mcpCallTool(name string, rawArgs json.RawMessage) (any, error) {
+func mcpCallTool(ctx context.Context, name string, rawArgs json.RawMessage) (any, error) {
 	switch name {
 	case "list_events":
 		return toolMCPListEvents(rawArgs)
@@ -453,7 +454,7 @@ func mcpCallTool(name string, rawArgs json.RawMessage) (any, error) {
 	case "list_qa":
 		return toolMCPListQA(rawArgs)
 	default:
-		return nil, fmt.Errorf("unknown tool: %s", name)
+		return mcpCallWriteTool(ctx, name, rawArgs)
 	}
 }
 
