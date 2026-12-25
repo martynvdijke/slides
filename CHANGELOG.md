@@ -1,3 +1,10 @@
+# [1.34.0](https://github.com/martynvdijke/slides/compare/v1.33.0...v1.34.0) (2026-12-25)
+
+
+### Features
+
+* **mcp:** add admin-scoped write tools ([#59](https://github.com/martynvdijke/slides/issues/59)) ([c9dd8b9](https://github.com/martynvdijke/slides/commit/c9dd8b9e94e345b2b2e32e43d1a58a000417c069))
+
 # [1.33.0](https://github.com/martynvdijke/slides/compare/v1.32.3...v1.33.0) (2026-12-24)
 
 
