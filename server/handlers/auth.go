@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -55,6 +56,7 @@ func Setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if n > 0 {
+		recordAuditActorStatus(r, auditActor{Type: "anonymous", AuthMethod: "password"}, "auth.setup.failure", "user", "", "setup attempt after initial setup", map[string]any{"reason": "already_setup"}, "denied", http.StatusForbidden, true)
 		jsonError(w, "already set up", http.StatusForbidden)
 		return
 	}
@@ -92,6 +94,9 @@ func Setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setSessionCookie(w, token)
+	recordAuditActorStatus(r, auditActor{Type: "admin", ID: id, Username: req.Username, Role: "admin", AuthMethod: "password"},
+		"auth.setup", "user", id, fmt.Sprintf("%s created the initial admin account", req.Username),
+		map[string]any{"username": req.Username, "role": "admin"}, "success", http.StatusOK, true)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": true,
 		"user": map[string]string{
@@ -120,21 +125,27 @@ func Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Username = strings.TrimSpace(req.Username)
+	failedActor := auditActor{Type: "anonymous", Username: req.Username, AuthMethod: "password"}
 	u, err := db.GetUserByUsername(req.Username)
 	if err != nil || u == nil {
+		recordAuditActorStatus(r, failedActor, "auth.login.failure", "user", "", fmt.Sprintf("failed login for %q", req.Username), map[string]any{"username": req.Username, "reason": "unknown_user"}, "failure", http.StatusUnauthorized, true)
 		jsonError(w, "invalid credentials", http.StatusUnauthorized)
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.Password)); err != nil {
+		recordAuditActorStatus(r, failedActor, "auth.login.failure", "user", u.ID, fmt.Sprintf("failed login for %q", req.Username), map[string]any{"username": req.Username, "reason": "bad_password"}, "failure", http.StatusUnauthorized, true)
 		jsonError(w, "invalid credentials", http.StatusUnauthorized)
 		return
 	}
 	token := uuid.NewString()
 	if err := db.CreateSession(token, u.ID, time.Now().Add(sessionTTL)); err != nil {
+		recordAuditActorStatus(r, actorFromUser(u, "password"), "auth.login.failure", "user", u.ID, fmt.Sprintf("login failed for %s", u.Username), map[string]any{"reason": "session_error"}, "failure", http.StatusInternalServerError, true)
 		jsonError(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 	setSessionCookie(w, token)
+	recordAuditActorStatus(r, actorFromUser(u, "password"), "auth.login.success", "user", u.ID,
+		fmt.Sprintf("%s logged in", u.Username), map[string]any{"username": u.Username, "role": u.Role}, "success", http.StatusOK, true)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": true,
 		"user": map[string]string{
@@ -152,10 +163,17 @@ func Login(w http.ResponseWriter, r *http.Request) {
 // @Success  200 {object} map[string]bool
 // @Router   /api/auth/logout [post]
 func Logout(w http.ResponseWriter, r *http.Request) {
+	u := sessionUser(r)
 	if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
 		_ = db.DeleteSession(c.Value)
 	}
 	clearSessionCookie(w)
+	actor := actorFromUser(u, "session")
+	if u == nil {
+		actor = auditActor{Type: "anonymous", AuthMethod: "session"}
+	}
+	recordAuditActorStatus(r, actor, "auth.logout", "user", actor.ID,
+		fmt.Sprintf("%s logged out", actor.displayName()), nil, "success", http.StatusOK, true)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -395,13 +413,19 @@ func OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "oidc disabled", http.StatusNotFound)
 		return
 	}
+	failOIDC := func(reason string, status int, outcome string) {
+		recordAuditActorStatus(r, auditActor{Type: "anonymous", AuthMethod: "oidc"}, "auth.oidc.failure", "user", "",
+			"OIDC callback failed: "+reason, map[string]any{"reason": reason}, outcome, status, true)
+	}
 	cookie, err := r.Cookie("meetup_oidc_state")
 	if err != nil || cookie.Value == "" {
+		failOIDC("invalid_state", http.StatusBadRequest, "failure")
 		jsonError(w, "invalid state", http.StatusBadRequest)
 		return
 	}
 	qState := r.URL.Query().Get("state")
 	if qState == "" || subtle.ConstantTimeCompare([]byte(qState), []byte(cookie.Value)) != 1 {
+		failOIDC("invalid_state", http.StatusBadRequest, "failure")
 		jsonError(w, "invalid state", http.StatusBadRequest)
 		return
 	}
@@ -422,16 +446,19 @@ func OIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	token, err := cached.oauth.Exchange(ctx, code)
 	if err != nil {
+		failOIDC("exchange_failed", http.StatusBadGateway, "failure")
 		jsonError(w, "oidc exchange failed", http.StatusBadGateway)
 		return
 	}
 	raw, ok := token.Extra("id_token").(string)
 	if !ok || raw == "" {
+		failOIDC("missing_id_token", http.StatusBadGateway, "failure")
 		jsonError(w, "missing id_token", http.StatusBadGateway)
 		return
 	}
 	idToken, err := cached.verifier.Verify(ctx, raw)
 	if err != nil {
+		failOIDC("invalid_id_token", http.StatusUnauthorized, "failure")
 		jsonError(w, "invalid id_token", http.StatusUnauthorized)
 		return
 	}
@@ -458,19 +485,25 @@ func OIDCCallback(w http.ResponseWriter, r *http.Request) {
 	// Provision (or reject) the user according to the OIDC setup policy.
 	u, err := provisionOIDCUser(email)
 	if errors.Is(err, errOIDCUnknownUser) {
+		recordAuditActorStatus(r, auditActor{Type: "anonymous", Username: email, AuthMethod: "oidc"}, "auth.oidc.failure", "user", "",
+			fmt.Sprintf("OIDC sign-in denied for %s", email), map[string]any{"reason": "unknown_user"}, "denied", http.StatusForbidden, true)
 		http.Redirect(w, r, "/admin?oidc_error=unknown_user", http.StatusFound)
 		return
 	}
 	if err != nil || u == nil {
+		failOIDC("provision_failed", http.StatusInternalServerError, "failure")
 		jsonError(w, "failed to provision user", http.StatusInternalServerError)
 		return
 	}
 	sessToken := uuid.NewString()
 	if err := db.CreateSession(sessToken, u.ID, time.Now().Add(sessionTTL)); err != nil {
+		failOIDC("session_error", http.StatusInternalServerError, "failure")
 		jsonError(w, "failed to create session", http.StatusInternalServerError)
 		return
 	}
 	setSessionCookie(w, sessToken)
+	recordAuditActorStatus(r, actorFromUser(u, "oidc"), "auth.oidc.success", "user", u.ID,
+		fmt.Sprintf("%s signed in via OIDC", u.Username), map[string]any{"username": u.Username, "role": u.Role}, "success", http.StatusFound, true)
 	http.Redirect(w, r, "/admin", http.StatusFound)
 }
 
@@ -481,11 +514,18 @@ func OIDCCallback(w http.ResponseWriter, r *http.Request) {
 // @Success  302 "redirect"
 // @Router   /api/auth/oidc/logout [get]
 func OIDCLogout(w http.ResponseWriter, r *http.Request) {
+	u := sessionUser(r)
 	if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
 		_ = db.DeleteSession(c.Value)
 	}
 	clearSessionCookie(w)
 	// Also clear OIDC state cookie
 	http.SetCookie(w, &http.Cookie{Name: "meetup_oidc_state", Value: "", Path: "/", HttpOnly: true, Secure: cookieSecure(), SameSite: cookieSameSite(), MaxAge: -1})
+	actor := actorFromUser(u, "oidc")
+	if u == nil {
+		actor = auditActor{Type: "anonymous", AuthMethod: "oidc"}
+	}
+	recordAuditActorStatus(r, actor, "auth.logout", "user", actor.ID,
+		fmt.Sprintf("%s logged out via OIDC", actor.displayName()), map[string]any{"auth_method": "oidc"}, "success", http.StatusFound, true)
 	http.Redirect(w, r, "/admin", http.StatusFound)
 }

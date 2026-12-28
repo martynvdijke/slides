@@ -309,6 +309,7 @@
     if(name==='results' && state.selectedId) loadResults(state.selectedId);
     if(name==='leaderboard' && state.selectedId) loadLeaderboard(state.selectedId);
     if(name==='stats') loadStats();
+    if(name==='audit') loadAudit();
     if(name!=='stats') closeStatsStream();
     if(name==='leaderboard') startLeaderboardPolling();
     else stopLeaderboardPolling();
@@ -1743,6 +1744,71 @@
     if(empty) empty.style.display= hidden ? '' : 'none';
     btnToggleParts.textContent= hidden ? 'Collapse' : 'Expand';
     btnToggleParts.setAttribute('aria-expanded', hidden ? 'true':'false');
+  });
+
+  // audit log viewer
+  function renderAudit(entries){
+    var tbody=document.getElementById('audit-rows');
+    if(!tbody) return;
+    tbody.textContent='';
+    if(!entries || !entries.length){
+      var tr=document.createElement('tr');
+      var td=document.createElement('td');
+      td.colSpan=8; td.style.padding='10px'; td.style.color='var(--muted)'; td.textContent='No audit entries match.';
+      tr.appendChild(td); tbody.appendChild(tr); return;
+    }
+    entries.forEach(function(e){
+      var tr=document.createElement('tr');
+      tr.style.borderTop='1px solid rgba(255,255,255,.07)';
+      function cell(text,title,mono){
+        var td=document.createElement('td');
+        td.style.padding='6px 8px'; td.style.verticalAlign='top';
+        if(mono) td.style.fontFamily='ui-monospace,SFMono-Regular,Menlo,monospace';
+        td.textContent=text==null?'':String(text);
+        if(title) td.title=title;
+        tr.appendChild(td); return td;
+      }
+      var when=e.created_at?new Date(e.created_at):null;
+      var timeText=when && !isNaN(when.getTime())?when.toLocaleString():'';
+      cell(timeText, e.created_at||'');
+      var actor=e.actor_username||'';
+      if(e.actor_type) actor=(actor?actor+' ':'')+'('+e.actor_type+(e.actor_id?(' #'+e.actor_id):'')+')';
+      cell(actor, e.actor_role||'');
+      cell(e.ip||'', '', true);
+      cell(e.action||'', '', true);
+      var target=e.target_type||e.entity_type||'';
+      if(e.target_id||e.entity_id) target+=' #'+(e.target_id||e.entity_id);
+      cell(target);
+      cell(e.summary||'', e.summary||'');
+      cell((e.outcome||e.status||'')+(e.http_status?(' · '+e.http_status):''), '', true);
+      var meta=e.metadata||'';
+      cell(meta && meta!=='{}' ? meta : '', meta, true);
+      tbody.appendChild(tr);
+    });
+  }
+  function loadAudit(){
+    var q=[];
+    function add(id,key){ var el=document.getElementById(id); if(!el) return; var v=(el.value||'').trim(); if(v) q.push(encodeURIComponent(key)+'='+encodeURIComponent(v)); }
+    add('audit-actor','actor'); add('audit-action','action'); add('audit-target-type','target_type');
+    add('audit-target-id','target_id'); add('audit-ip','ip'); add('audit-from','from'); add('audit-to','to'); add('audit-limit','limit');
+    var status=document.getElementById('audit-status');
+    if(status) status.textContent='Loading…';
+    api('/api/admin/audit'+(q.length?'?'+q.join('&'):'')).then(function(j){
+      renderAudit(j.entries||[]);
+      if(status) status.textContent='Showing '+((j.entries||[]).length)+' entries';
+    }).catch(function(err){
+      if(status) status.textContent=err.message||'Could not load audit log';
+      renderAudit([]);
+    });
+  }
+  var formAudit=document.getElementById('form-audit-filter');
+  if(formAudit) formAudit.addEventListener('submit', function(e){ e.preventDefault(); loadAudit(); });
+  var btnAuditRefresh=document.getElementById('btn-audit-refresh');
+  if(btnAuditRefresh) btnAuditRefresh.addEventListener('click', loadAudit);
+  var btnAuditClear=document.getElementById('btn-audit-clear');
+  if(btnAuditClear) btnAuditClear.addEventListener('click', function(){
+    ['audit-actor','audit-action','audit-target-type','audit-target-id','audit-ip','audit-from','audit-to'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+    loadAudit();
   });
 
   // dialog wiring

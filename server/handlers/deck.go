@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -84,6 +85,10 @@ func AdminDeckSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	BroadcastEvent(eid)
+	recordAuditStatus(r, "deck.sync", "event", eid,
+		fmt.Sprintf("%s synced deck %q to event #%d (%d created, %d updated, %d archived)", auditActorFromRequest(r).displayName(), req.DeckSlug, eid, c, u, a),
+		map[string]any{"event_id": eid, "deck_slug": req.DeckSlug, "synced": len(req.Slides), "created": c, "updated": u, "archived": a},
+		"success", http.StatusOK)
 	// also ensure json import used
 	_ = json.Marshal
 	writeJSON(w, http.StatusOK, map[string]int{"synced": len(req.Slides), "created": c, "updated": u, "archived": a})

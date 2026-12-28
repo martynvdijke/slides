@@ -240,6 +240,10 @@ func RecapSubscribe(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to save subscription", http.StatusInternalServerError)
 		return
 	}
+	recordAuditActorStatus(r, participantAuditActor(pid), "recap.subscribe", "event", ev.ID,
+		fmt.Sprintf("participant #%d subscribed to the recap for event %s", pid, ev.Code),
+		map[string]any{"event_id": ev.ID, "event_code": ev.Code, "participant_id": pid},
+		"success", http.StatusOK, true)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "subscribed": true, "email": email})
 }
 
@@ -269,6 +273,10 @@ func RecapUnsubscribe(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to remove subscription", http.StatusInternalServerError)
 		return
 	}
+	recordAuditActorStatus(r, participantAuditActor(pid), "recap.unsubscribe", "event", ev.ID,
+		fmt.Sprintf("participant #%d unsubscribed from the recap for event %s", pid, ev.Code),
+		map[string]any{"event_id": ev.ID, "event_code": ev.Code, "participant_id": pid},
+		"success", http.StatusOK, true)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "subscribed": false})
 }
 
@@ -361,6 +369,9 @@ func AdminDeleteRecapSubscription(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to remove subscription", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "recap.subscription.delete", "recap_subscription", sid,
+		fmt.Sprintf("%s removed recap subscription #%d from event %s", auditActorFromRequest(r).displayName(), sid, ev.Code),
+		map[string]any{"event_id": ev.ID, "event_code": ev.Code, "subscription_id": sid}, "success", http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -484,6 +495,10 @@ func AdminSendRecap(w http.ResponseWriter, r *http.Request) {
 		out.Results = append(out.Results, recapSendResultDTO{Email: email, OK: true})
 	}
 	writeJSON(w, http.StatusOK, out)
+	recordAuditStatus(r, "recap.send", "event", ev.ID,
+		fmt.Sprintf("%s sent recap email for event %s to %d recipient(s)", auditActorFromRequest(r).displayName(), ev.Name, out.Sent),
+		map[string]any{"event_id": ev.ID, "event_code": ev.Code, "sent": out.Sent, "failed": out.Failed, "skipped": out.Skipped, "truncated": truncated},
+		"success", http.StatusOK)
 	if out.Sent > 0 {
 		NotifyAdminsPush("Recap sent", fmt.Sprintf("Recap for %s sent to %d recipient(s).", ev.Name, out.Sent), "/admin")
 	}
@@ -528,5 +543,8 @@ func AdminUpdateRecapSettings(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to save recap settings", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "settings.recap.update", "settings", "recap",
+		fmt.Sprintf("%s updated recap recipient settings", auditActorFromRequest(r).displayName()),
+		map[string]any{"recipient_count": len(splitRecipientList(req.Emails))}, "success", http.StatusOK)
 	writeJSON(w, http.StatusOK, RecapSettingsDTO{Emails: req.Emails})
 }

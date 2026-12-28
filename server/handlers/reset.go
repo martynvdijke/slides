@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -83,7 +84,20 @@ func ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		Email    string `json:"email"`
 		Username string `json:"username"`
 	}
+	auditForgot := func(username string, userID int64, outcome, reason string, extra map[string]any) {
+		md := map[string]any{"username": username}
+		if reason != "" {
+			md["reason"] = reason
+		}
+		for k, v := range extra {
+			md[k] = v
+		}
+		recordAuditActorStatus(r, auditActor{Type: "anonymous", ID: userID, Username: username, AuthMethod: "password"},
+			"auth.password.reset_request", "user", userID,
+			fmt.Sprintf("password reset requested for %q", username), md, outcome, http.StatusOK, true)
+	}
 	if err := decodeJSON(r, &req); err != nil {
+		auditForgot("", 0, "failure", "invalid_request", nil)
 		writeJSON(w, http.StatusOK, map[string]string{"message": "If that account exists, a reset link has been sent."})
 		return
 	}
@@ -92,18 +106,18 @@ func ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		input = strings.TrimSpace(req.Username)
 	}
 	if input == "" {
+		auditForgot("", 0, "failure", "missing_identifier", nil)
 		writeJSON(w, http.StatusOK, map[string]string{"message": "If that account exists, a reset link has been sent."})
 		return
 	}
-	ip := r.RemoteAddr
-	if idx := strings.LastIndex(ip, ":"); idx != -1 {
-		ip = ip[:idx]
-	}
+	ip := clientIP(r)
 	if rateLimitedIP(ip) {
+		auditForgot(input, 0, "denied", "rate_limited_ip", nil)
 		writeJSON(w, http.StatusOK, map[string]string{"message": "If that account exists, a reset link has been sent."})
 		return
 	}
 	if rateLimitedEmail(strings.ToLower(input)) {
+		auditForgot(input, 0, "denied", "rate_limited_email", nil)
 		writeJSON(w, http.StatusOK, map[string]string{"message": "If that account exists, a reset link has been sent."})
 		return
 	}
@@ -114,6 +128,7 @@ func ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	if err != nil || user == nil {
 		user, err = db.GetUserByUsername(input)
 		if err != nil || user == nil {
+			auditForgot(input, 0, "success", "unknown_account", map[string]any{"matched": false})
 			writeJSON(w, http.StatusOK, map[string]string{"message": "If that account exists, a reset link has been sent."})
 			return
 		}
@@ -121,6 +136,7 @@ func ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(user.Email) == "" {
 		// no email on file — still respond 200 but log
 		log.Printf("password reset: user %s has no email, skipping send", user.Username)
+		auditForgot(user.Username, user.ID, "success", "no_email_on_file", map[string]any{"matched": true})
 		writeJSON(w, http.StatusOK, map[string]string{"message": "If that account exists, a reset link has been sent."})
 		return
 	}
@@ -143,20 +159,30 @@ func ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	link := baseURL(r) + "/reset?token=" + token
 	body := "You requested a password reset.\n\nClick the link to reset your password (expires in 1 hour):\n" + link + "\n\nIf you did not request this, ignore this email."
 	m := getMailer()
+	sent := true
 	if err := m.Send(user.Email, "Password reset", body); err != nil {
+		sent = false
 		log.Printf("send reset email: %v", err)
 		// do not expose error to client (enumeration-safe)
 	}
+	auditForgot(user.Username, user.ID, "success", "", map[string]any{"matched": true, "email_sent": sent})
 	writeJSON(w, http.StatusOK, map[string]string{"message": "If that account exists, a reset link has been sent."})
 }
 
 func ResetPassword(w http.ResponseWriter, r *http.Request) {
+	failReset := func(userID int64, username, reason string, status int) {
+		recordAuditActorStatus(r, auditActor{Type: "anonymous", ID: userID, Username: username, AuthMethod: "password"},
+			"auth.password.reset.failure", "user", userID,
+			fmt.Sprintf("password reset failed for %q", username),
+			map[string]any{"reason": reason}, "failure", status, true)
+	}
 	var req struct {
 		Token       string `json:"token"`
 		NewPassword string `json:"new_password"`
 		Password    string `json:"password"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
+		failReset(0, "", "invalid_request", http.StatusBadRequest)
 		jsonError(w, "invalid request", http.StatusBadRequest)
 		return
 	}
@@ -166,10 +192,12 @@ func ResetPassword(w http.ResponseWriter, r *http.Request) {
 		pw = req.Password
 	}
 	if len(pw) < 8 {
+		failReset(0, "", "weak_password", http.StatusBadRequest)
 		jsonError(w, "password must be at least 8 characters", http.StatusBadRequest)
 		return
 	}
 	if token == "" {
+		failReset(0, "", "missing_token", http.StatusBadRequest)
 		jsonError(w, "token is required", http.StatusBadRequest)
 		return
 	}
@@ -177,6 +205,11 @@ func ResetPassword(w http.ResponseWriter, r *http.Request) {
 	hash := hex.EncodeToString(h[:])
 	rec, err := db.GetPasswordResetToken(hash)
 	if err != nil {
+		reason := "invalid_token"
+		if err == sql.ErrNoRows {
+			reason = "invalid_or_expired_token"
+		}
+		failReset(0, "", reason, http.StatusBadRequest)
 		if err == sql.ErrNoRows {
 			jsonError(w, "invalid or expired token", http.StatusBadRequest)
 			return
@@ -186,18 +219,31 @@ func ResetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if time.Now().After(rec.ExpiresAt) {
 		_ = db.DeletePasswordResetToken(hash)
+		failReset(rec.UserID, "", "expired_token", http.StatusBadRequest)
 		jsonError(w, "invalid or expired token", http.StatusBadRequest)
 		return
 	}
 	phash, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
 	if err != nil {
+		failReset(rec.UserID, "", "hash_error", http.StatusInternalServerError)
 		jsonError(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 	if err := db.UpdateUserPassword(rec.UserID, string(phash)); err != nil {
+		failReset(rec.UserID, "", "update_failed", http.StatusInternalServerError)
 		jsonError(w, "failed to update password", http.StatusInternalServerError)
 		return
 	}
 	_ = db.DeletePasswordResetTokensByUser(rec.UserID)
+	u, _ := db.GetUserByID(rec.UserID)
+	username := ""
+	var uid int64 = rec.UserID
+	if u != nil {
+		username = u.Username
+	}
+	recordAuditActorStatus(r, auditActor{Type: "user", ID: uid, Username: username, AuthMethod: "password"},
+		"auth.password.reset.success", "user", uid,
+		fmt.Sprintf("password reset completed for %s", username),
+		map[string]any{"username": username}, "success", http.StatusOK, true)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

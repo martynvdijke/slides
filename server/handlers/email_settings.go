@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -88,12 +89,17 @@ func AdminUpdateEmailSettings(w http.ResponseWriter, r *http.Request) {
 	if pw == "" && existing != nil {
 		pw = existing.SMTPPassword
 	}
+	pwChanged := req.Password != ""
 	if err := db.UpdateEmailSettings(db.EmailSettings{
 		SMTPHost: req.Host, SMTPPort: req.Port, SMTPUser: req.User, SMTPPassword: pw, SMTPFrom: req.From, SMTPTLS: req.TLS,
 	}); err != nil {
 		jsonError(w, "could not save settings", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "settings.email.update", "settings", "email",
+		fmt.Sprintf("%s updated SMTP email settings", auditActorFromRequest(r).displayName()),
+		map[string]any{"host": req.Host, "port": req.Port, "user": req.User, "from": req.From, "tls": req.TLS, "password_changed": pwChanged},
+		"success", http.StatusOK)
 	writeJSON(w, http.StatusOK, emailDTO())
 }
 
@@ -129,13 +135,22 @@ func AdminTestEmail(w http.ResponseWriter, r *http.Request) {
 	_ = decodeJSON(r, &req)
 	to := resolveTestEmailRecipient(req.To, currentUser(r))
 	if to == "" {
+		recordAuditStatus(r, "settings.email.test", "settings", "email",
+			fmt.Sprintf("%s attempted a test email without a recipient", auditActorFromRequest(r).displayName()),
+			map[string]any{"reason": "recipient_required"}, "failure", http.StatusBadRequest)
 		jsonError(w, "recipient required", http.StatusBadRequest)
 		return
 	}
 	m := getMailer()
 	if err := m.Send(to, "Test email from Slides", "This is a test email — SMTP is configured correctly."); err != nil {
+		recordAuditStatus(r, "settings.email.test", "settings", "email",
+			fmt.Sprintf("%s tested SMTP email delivery to %s (failed)", auditActorFromRequest(r).displayName(), to),
+			map[string]any{"to": to, "ok": false}, "failure", http.StatusBadGateway)
 		jsonError(w, err.Error(), http.StatusBadGateway)
 		return
 	}
+	recordAuditStatus(r, "settings.email.test", "settings", "email",
+		fmt.Sprintf("%s sent a test email to %s", auditActorFromRequest(r).displayName(), to),
+		map[string]any{"to": to, "ok": true}, "success", http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
