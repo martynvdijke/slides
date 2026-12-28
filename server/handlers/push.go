@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
@@ -123,6 +124,9 @@ func AdminRegisterPushToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	count, _ := db.CountFCMTokens(u.ID)
+	recordAuditStatus(r, "push.device.register", "push_device", u.ID,
+		fmt.Sprintf("%s registered a push notification device", auditActorFromRequest(r).displayName()),
+		map[string]any{"user_id": u.ID, "token_count": count}, "success", http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "token_count": count})
 }
 
@@ -159,6 +163,9 @@ func AdminUnregisterPushToken(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "could not remove the push registration", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "push.device.unregister", "push_device", u.ID,
+		fmt.Sprintf("%s unregistered a push notification device", auditActorFromRequest(r).displayName()),
+		map[string]any{"user_id": u.ID, "removed": removed}, "success", http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "removed": removed})
 }
 
@@ -200,6 +207,9 @@ func AdminTestPush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pruneFCMTokens(result.Invalid)
+	recordAuditStatus(r, "push.test", "push_device", u.ID,
+		fmt.Sprintf("%s sent a test push notification (%d sent, %d failed)", auditActorFromRequest(r).displayName(), result.Sent, result.Failed),
+		map[string]any{"user_id": u.ID, "sent": result.Sent, "failed": result.Failed}, "success", http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "sent": result.Sent, "failed": result.Failed})
 }
 

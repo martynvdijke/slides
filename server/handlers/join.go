@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"time"
@@ -126,6 +127,9 @@ func JoinEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	// presenter bypass just returns ok
 	if sessionUser(r) != nil {
+		recordAuditStatus(r, "event.join.presenter", "event", ev.ID,
+			fmt.Sprintf("%s joined event %s as presenter", auditActorFromRequest(r).displayName(), ev.Code),
+			map[string]any{"event_id": ev.ID, "event_code": ev.Code, "role": "presenter"}, "success", http.StatusOK)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 		return
 	}
@@ -155,6 +159,9 @@ func JoinEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setJoinCookie(w, js.Token)
+	recordAuditActorStatus(r, participantAuditActor(pid), "participant.join", "event", ev.ID,
+		fmt.Sprintf("participant #%d joined event %s", pid, ev.Code),
+		map[string]any{"event_id": ev.ID, "event_code": ev.Code, "participant_id": pid}, "success", http.StatusOK, true)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "expires_at": js.ExpiresAt.UnixMilli()})
 }
 

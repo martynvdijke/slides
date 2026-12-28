@@ -189,8 +189,10 @@ func main() {
 	adminMux.HandleFunc("GET /api/admin/settings/recap", handlers.AdminGetRecapSettings)
 	adminMux.HandleFunc("PUT /api/admin/settings/recap", handlers.AdminUpdateRecapSettings)
 	adminMux.HandleFunc("POST /api/admin/events/{id}/deck/sync", handlers.AdminDeckSync)
+	adminMux.HandleFunc("GET /api/admin/audit", handlers.AdminListAudit)
+	adminChain := handlers.AuditMiddleware(handlers.AdminAuth(adminMux))
 	for _, method := range []string{"GET", "POST", "PATCH", "DELETE", "PUT"} {
-		mux.Handle(method+" /api/admin/", handlers.AdminAuth(adminMux))
+		mux.Handle(method+" /api/admin/", adminChain)
 	}
 	// Admin live statistics WebSocket (session-protected).
 	mux.Handle("GET /ws/admin/events/{id}/stats", handlers.AdminAuth(http.HandlerFunc(handlers.AdminEventStatsWS)))

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"mime"
 	"net/http"
 	"os"
@@ -254,13 +255,25 @@ func SubmitAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	pid, _, ok := checkJoin(w, r, ev)
 	if !ok {
+		recordAuditActorStatus(r, participantAuditActor(0), "answer.submit", "question", req.QuestionID,
+			fmt.Sprintf("rejected answer for question #%d on event %s (join required)", req.QuestionID, ev.Code),
+			map[string]any{"event_id": ev.ID, "event_code": ev.Code, "question_id": req.QuestionID, "reason": "join_expired"}, "denied", http.StatusUnauthorized, true)
 		return
 	}
 	meta, err := submitAnswerWithMeta(ev, pid, req.QuestionID, req.Value, req.ClientUUID)
 	if err != nil {
+		status := serviceErrStatus(err)
+		recordAuditActorStatus(r, participantAuditActor(pid), "answer.submit", "question", req.QuestionID,
+			fmt.Sprintf("participant #%d answer to question #%d on event %s rejected", pid, req.QuestionID, ev.Code),
+			map[string]any{"event_id": ev.ID, "event_code": ev.Code, "question_id": req.QuestionID, "reason": err.Error()},
+			outcomeForStatus(status), status, true)
 		writeServiceErr(w, err)
 		return
 	}
+	recordAuditActorStatus(r, participantAuditActor(pid), "answer.submit", "question", req.QuestionID,
+		fmt.Sprintf("participant #%d answered question #%d on event %s", pid, req.QuestionID, ev.Code),
+		map[string]any{"event_id": ev.ID, "event_code": ev.Code, "question_id": req.QuestionID, "status": meta.Status, "flagged": meta.Status == "flagged"},
+		"success", http.StatusOK, true)
 	resp := map[string]any{"ok": true, "total_points": meta.Total}
 	if meta.Disclose && sessionUser(r) != nil {
 		resp["is_correct"] = meta.IsCorrect
@@ -334,13 +347,25 @@ func CreateQA(w http.ResponseWriter, r *http.Request) {
 	}
 	pid, _, ok := checkJoin(w, r, ev)
 	if !ok {
+		recordAuditActorStatus(r, participantAuditActor(0), "qa.create", "event", ev.ID,
+			fmt.Sprintf("rejected Q&A submission on event %s (join required)", ev.Code),
+			map[string]any{"event_id": ev.ID, "event_code": ev.Code, "reason": "join_expired"}, "denied", http.StatusUnauthorized, true)
 		return
 	}
 	qa, err := createQA(ev, req.Body, req.Author, pid)
 	if err != nil {
+		status := serviceErrStatus(err)
+		recordAuditActorStatus(r, participantAuditActor(pid), "qa.create", "event", ev.ID,
+			fmt.Sprintf("participant #%d Q&A submission on event %s rejected", pid, ev.Code),
+			map[string]any{"event_id": ev.ID, "event_code": ev.Code, "reason": err.Error()},
+			outcomeForStatus(status), status, true)
 		writeServiceErr(w, err)
 		return
 	}
+	recordAuditActorStatus(r, participantAuditActor(pid), "qa.create", "qa_question", qa.ID,
+		fmt.Sprintf("participant #%d submitted Q&A #%d on event %s", pid, qa.ID, ev.Code),
+		map[string]any{"event_id": ev.ID, "event_code": ev.Code, "qa_id": qa.ID, "status": qa.Status, "flagged": qa.Flagged},
+		"success", http.StatusOK, true)
 	body := qa.Body
 	if len([]rune(body)) > 200 {
 		body = string([]rune(body)[:200])
@@ -371,13 +396,26 @@ func VoteQA(w http.ResponseWriter, r *http.Request) {
 	}
 	pid, _, ok := checkJoin(w, r, ev)
 	if !ok {
+		recordAuditActorStatus(r, participantAuditActor(0), "qa.vote", "qa_question", pathID(r, "id"),
+			fmt.Sprintf("rejected Q&A vote on event %s (join required)", ev.Code),
+			map[string]any{"event_id": ev.ID, "event_code": ev.Code, "qa_id": pathID(r, "id"), "reason": "join_expired"}, "denied", http.StatusUnauthorized, true)
 		return
 	}
-	votes, voted, err := toggleVote(ev, pid, pathID(r, "id"))
+	qaID := pathID(r, "id")
+	votes, voted, err := toggleVote(ev, pid, qaID)
 	if err != nil {
+		status := serviceErrStatus(err)
+		recordAuditActorStatus(r, participantAuditActor(pid), "qa.vote", "qa_question", qaID,
+			fmt.Sprintf("participant #%d Q&A vote on #%d rejected", pid, qaID),
+			map[string]any{"event_id": ev.ID, "event_code": ev.Code, "qa_id": qaID, "reason": err.Error()},
+			outcomeForStatus(status), status, true)
 		writeServiceErr(w, err)
 		return
 	}
+	recordAuditActorStatus(r, participantAuditActor(pid), "qa.vote", "qa_question", qaID,
+		fmt.Sprintf("participant #%d %s Q&A #%d on event %s", pid, map[bool]string{true: "upvoted", false: "unvoted"}[voted], qaID, ev.Code),
+		map[string]any{"event_id": ev.ID, "event_code": ev.Code, "qa_id": qaID, "voted": voted, "votes": votes},
+		"success", http.StatusOK, true)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "votes": votes, "voted": voted})
 }
 

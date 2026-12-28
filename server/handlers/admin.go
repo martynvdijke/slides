@@ -171,6 +171,10 @@ func AdminCreateEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	brand := ensureBranding(ev)
 	writeJSON(w, http.StatusOK, eventDTO(ev, brand))
+	recordAuditStatus(r, "event.create", "event", ev.ID,
+		fmt.Sprintf("%s created event %q (%s)", auditActorFromRequest(r).displayName(), ev.Name, ev.Code),
+		map[string]any{"name": ev.Name, "code": ev.Code, "event_date": ev.EventDate, "description": auditPreview(ev.Description, 200)},
+		"success", http.StatusOK)
 }
 
 // AdminUpdateEvent updates an event.
@@ -328,6 +332,14 @@ func AdminUpdateEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	brand := ensureBranding(ev)
 	writeJSON(w, http.StatusOK, eventDTO(ev, brand))
+	changed := sortedMapKeys(fields)
+	if codeProvided && newCode != "" && newCode != existing.Code {
+		changed = append(changed, "code")
+	}
+	recordAuditStatus(r, "event.update", "event", id,
+		fmt.Sprintf("%s updated event %q (%s): %s", auditActorFromRequest(r).displayName(), ev.Name, ev.Code, strings.Join(changed, ", ")),
+		map[string]any{"event_id": id, "name": ev.Name, "code": ev.Code, "changed_fields": changed},
+		"success", http.StatusOK)
 	BroadcastEvent(id)
 	if s, ok := fields["status"]; ok && s == "closed" {
 		webhook.Notify(ev.Code, "event.closed", map[string]any{"event_code": ev.Code, "event_name": ev.Name, "event_id": ev.ID})
@@ -422,6 +434,16 @@ func AdminSlideControl(w http.ResponseWriter, r *http.Request) {
 	Broker.SetSlide(ev.Code, s)
 	Broker.BroadcastSlide(ev.Code, s)
 	_ = Broker.BroadcastNav(ev.Code, idx)
+	md := map[string]any{"event_id": ev.ID, "event_code": ev.Code, "index": idx}
+	if body.Action != "" {
+		md["action"] = body.Action
+	}
+	if s.QuestionID != 0 {
+		md["question_id"] = s.QuestionID
+	}
+	recordAuditStatus(r, "slide.control", "event", ev.ID,
+		fmt.Sprintf("%s moved event %s to slide %d", auditActorFromRequest(r).displayName(), ev.Code, idx),
+		md, "success", http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "index": idx})
 }
 
@@ -498,6 +520,9 @@ func AdminUpdateAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Aggregates, leaderboard and live clients must all pick up the change.
+	recordAuditStatus(r, "answer.update", "answer", aid,
+		fmt.Sprintf("%s marked answer #%d as %s on event #%d", auditActorFromRequest(r).displayName(), aid, req.Status, id),
+		map[string]any{"event_id": id, "answer_id": aid, "question_id": qid, "status": req.Status}, "success", http.StatusOK)
 	db.InvalidateQuestionStats(qid)
 	db.InvalidateLeaderboard(id)
 	BroadcastEvent(id)
@@ -518,10 +543,18 @@ func AdminDeleteEvent(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "invalid id", http.StatusBadRequest)
 		return
 	}
+	existing, _ := db.GetEventByID(id)
 	if err := db.DeleteEvent(id); err != nil {
 		jsonError(w, "failed to delete", http.StatusInternalServerError)
 		return
 	}
+	name := ""
+	if existing != nil {
+		name = existing.Name
+	}
+	recordAuditStatus(r, "event.delete", "event", id,
+		fmt.Sprintf("%s deleted event %q (#%d)", auditActorFromRequest(r).displayName(), name, id),
+		map[string]any{"event_id": id, "name": name}, "success", http.StatusNoContent)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -808,6 +841,10 @@ func AdminCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, questionDTO(*q, true))
+	recordAuditStatus(r, "question.create", "question", q.ID,
+		fmt.Sprintf("%s created %s question #%d %q on event #%d", auditActorFromRequest(r).displayName(), q.Kind, q.ID, auditPreview(q.Prompt, 80), eid),
+		map[string]any{"event_id": eid, "question_id": q.ID, "kind": q.Kind, "mode": q.Mode, "position": q.Position, "is_feedback": q.IsFeedback, "prompt": auditPreview(q.Prompt, 200)},
+		"success", http.StatusOK)
 	BroadcastEvent(eid)
 }
 
@@ -1019,6 +1056,11 @@ func AdminUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		scheduleAutoLock(updated)
 	}
 	writeJSON(w, http.StatusOK, questionDTO(*updated, true))
+	changed := sortedMapKeys(fields)
+	recordAuditStatus(r, "question.update", "question", qid,
+		fmt.Sprintf("%s updated question #%d on event #%d: %s", auditActorFromRequest(r).displayName(), qid, eid, strings.Join(changed, ", ")),
+		map[string]any{"event_id": eid, "question_id": qid, "changed_fields": changed, "status": updated.Status},
+		"success", http.StatusOK)
 	BroadcastEvent(eid)
 }
 
@@ -1106,6 +1148,10 @@ func AdminUploadQuestionMedia(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to store media", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "question.media.upload", "question_media", 0,
+		fmt.Sprintf("%s uploaded %s media for event #%d", auditActorFromRequest(r).displayName(), info.Kind, eid),
+		map[string]any{"event_id": eid, "media_type": info.Kind, "filename": header.Filename, "size": header.Size},
+		"success", http.StatusOK)
 	writeJSON(w, http.StatusOK, MediaDTO{
 		URL:       "/media/" + stored,
 		MediaType: info.Kind,
@@ -1176,6 +1222,10 @@ func AdminDeleteQuestion(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to delete", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "question.delete", "question", qid,
+		fmt.Sprintf("%s deleted question #%d %q from event #%d", auditActorFromRequest(r).displayName(), qid, auditPreview(q.Prompt, 80), eid),
+		map[string]any{"event_id": eid, "question_id": qid, "kind": q.Kind, "prompt": auditPreview(q.Prompt, 200)},
+		"success", http.StatusNoContent)
 	w.WriteHeader(http.StatusNoContent)
 	BroadcastEvent(eid)
 }
@@ -1224,6 +1274,13 @@ func AdminActivateQuestion(w http.ResponseWriter, r *http.Request) {
 	if err == nil && q != nil {
 		scheduleAutoLock(q)
 	}
+	md := map[string]any{"event_id": eid, "question_id": qid}
+	if override != nil {
+		md["duration_sec"] = *override
+	}
+	recordAuditStatus(r, "question.activate", "question", qid,
+		fmt.Sprintf("%s activated question #%d on event #%d", auditActorFromRequest(r).displayName(), qid, eid),
+		md, "success", http.StatusOK)
 	BroadcastEvent(eid)
 	if err != nil || q == nil {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -1249,6 +1306,9 @@ func AdminReorderQuestions(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	recordAuditStatus(r, "question.reorder", "event", eid,
+		fmt.Sprintf("%s reordered questions on event #%d", auditActorFromRequest(r).displayName(), eid),
+		map[string]any{"event_id": eid, "order": body.Order}, "success", http.StatusOK)
 	BroadcastEvent(eid)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -1266,6 +1326,9 @@ func AdminNextQuestion(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, "failed to skip", http.StatusInternalServerError)
 			return
 		}
+		recordAuditStatus(r, "question.next", "event", eid,
+			fmt.Sprintf("%s skipped the live question on event #%d", auditActorFromRequest(r).displayName(), eid),
+			map[string]any{"event_id": eid, "skipped": true}, "success", http.StatusOK)
 		BroadcastEvent(eid)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "skipped": true})
 		return
@@ -1276,9 +1339,15 @@ func AdminNextQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if q == nil {
+		recordAuditStatus(r, "question.next", "event", eid,
+			fmt.Sprintf("%s tried to advance the question queue on event #%d (no queued question)", auditActorFromRequest(r).displayName(), eid),
+			map[string]any{"event_id": eid, "empty": true}, "success", http.StatusOK)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "empty": true})
 		return
 	}
+	recordAuditStatus(r, "question.next", "question", q.ID,
+		fmt.Sprintf("%s advanced event #%d to question #%d", auditActorFromRequest(r).displayName(), eid, q.ID),
+		map[string]any{"event_id": eid, "question_id": q.ID, "empty": false}, "success", http.StatusOK)
 	BroadcastEvent(eid)
 	writeJSON(w, http.StatusOK, questionDTO(*q, true))
 }
@@ -1299,6 +1368,9 @@ func AdminCloseQuestion(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to close", http.StatusBadRequest)
 		return
 	}
+	recordAuditStatus(r, "question.close", "question", qid,
+		fmt.Sprintf("%s closed question #%d on event #%d", auditActorFromRequest(r).displayName(), qid, eid),
+		map[string]any{"event_id": eid, "question_id": qid}, "success", http.StatusOK)
 	cancelAutoLock(qid)
 	BroadcastEvent(eid)
 	if ev, _ := db.GetEventByID(eid); ev != nil {
@@ -1329,6 +1401,9 @@ func AdminRevealQuestion(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to reveal", http.StatusBadRequest)
 		return
 	}
+	recordAuditStatus(r, "question.reveal", "question", qid,
+		fmt.Sprintf("%s revealed question #%d on event #%d", auditActorFromRequest(r).displayName(), qid, eid),
+		map[string]any{"event_id": eid, "question_id": qid}, "success", http.StatusOK)
 	cancelAutoLock(qid)
 	BroadcastEvent(eid)
 	q, err := db.GetQuestion(qid)
@@ -1363,6 +1438,9 @@ func AdminSetPodium(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to update podium", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "podium.set", "event", eid,
+		fmt.Sprintf("%s set podium %s on event #%d", auditActorFromRequest(r).displayName(), map[bool]string{true: "visible", false: "hidden"}[*body.Show], eid),
+		map[string]any{"event_id": eid, "show_podium": *body.Show}, "success", http.StatusOK)
 	BroadcastEvent(eid)
 	brand, _ := db.GetBranding()
 	writeJSON(w, http.StatusOK, eventDTO(ev, brand))
@@ -1424,6 +1502,9 @@ func AdminUpdateQA(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to update", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "qa.update", "qa_question", qid,
+		fmt.Sprintf("%s marked Q&A #%d as %s on event #%d", auditActorFromRequest(r).displayName(), qid, body.Status, eid),
+		map[string]any{"event_id": eid, "qa_id": qid, "status": body.Status}, "success", http.StatusOK)
 	BroadcastEvent(eid)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -1443,8 +1524,11 @@ func AdminDeleteQA(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to delete", http.StatusInternalServerError)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
 	eid := pathID(r, "id")
+	recordAuditStatus(r, "qa.delete", "qa_question", qid,
+		fmt.Sprintf("%s deleted Q&A #%d from event #%d", auditActorFromRequest(r).displayName(), qid, eid),
+		map[string]any{"event_id": eid, "qa_id": qid}, "success", http.StatusNoContent)
+	w.WriteHeader(http.StatusNoContent)
 	BroadcastEvent(eid)
 }
 
@@ -1547,6 +1631,10 @@ func AdminUploadPresentation(w http.ResponseWriter, r *http.Request) {
 	}
 	// filename is the UUID name used on disk; the DTO reports the original
 	// upload name so both the admin list and the download keep it.
+	recordAuditStatus(r, "presentation.upload", "presentation", p.ID,
+		fmt.Sprintf("%s uploaded presentation %q (#%d) to event #%d", auditActorFromRequest(r).displayName(), p.Title, p.ID, eid),
+		map[string]any{"event_id": eid, "presentation_id": p.ID, "title": p.Title, "speaker": p.Speaker, "filename": displayFilename, "size": p.Size},
+		"success", http.StatusOK)
 	writeJSON(w, http.StatusOK, presentationDTO(*p, code))
 }
 
@@ -1581,6 +1669,10 @@ func AdminDeletePresentation(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to delete", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "presentation.delete", "presentation", pid,
+		fmt.Sprintf("%s deleted presentation %q (#%d) from event #%d", auditActorFromRequest(r).displayName(), p.Title, pid, eid),
+		map[string]any{"event_id": eid, "presentation_id": pid, "title": p.Title, "filename": p.OriginalFilename},
+		"success", http.StatusNoContent)
 	// p.Filename is the stored (UUID) name the bytes live under.
 	_ = os.Remove(filepath.Join(MediaDir, p.Filename))
 	w.WriteHeader(http.StatusNoContent)
@@ -1682,6 +1774,10 @@ func AdminUpdateAnalyticsSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, _ := db.GetAnalyticsSettings()
+	recordAuditStatus(r, "settings.analytics.update", "settings", "analytics",
+		fmt.Sprintf("%s updated analytics settings", auditActorFromRequest(r).displayName()),
+		map[string]any{"tracking_enabled": enabled, "script_url_set": strings.TrimSpace(body.UmamiScriptURL) != "", "website_id_set": strings.TrimSpace(body.UmamiWebsiteID) != ""},
+		"success", http.StatusOK)
 	writeJSON(w, http.StatusOK, analyticsDTO(s))
 }
 
@@ -1736,6 +1832,10 @@ func AdminUpdateFilterSettings(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to update", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "settings.filter.update", "settings", "filter",
+		fmt.Sprintf("%s updated content filter settings (%s)", auditActorFromRequest(r).displayName(), action),
+		map[string]any{"enabled": body.Enabled, "action": action, "word_count": len(parseBlockedWords(body.Words))},
+		"success", http.StatusOK)
 	writeJSON(w, http.StatusOK, FilterSettingsDTO{Enabled: body.Enabled, Words: body.Words, Action: action})
 }
 
@@ -1773,6 +1873,9 @@ func AdminUpdateBranding(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "failed to update branding", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "settings.branding.update", "settings", "branding",
+		fmt.Sprintf("%s updated branding", auditActorFromRequest(r).displayName()),
+		map[string]any{"brand": auditPreview(body.Brand, 200)}, "success", http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]string{"brand": body.Brand})
 }
 
@@ -1870,6 +1973,10 @@ func AdminUpdateOTelSettings(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "could not save settings", http.StatusInternalServerError)
 		return
 	}
+	recordAuditStatus(r, "settings.otel.update", "settings", "otel",
+		fmt.Sprintf("%s updated OpenTelemetry settings", auditActorFromRequest(r).displayName()),
+		map[string]any{"endpoint": req.Endpoint, "service_name": req.ServiceName, "headers_set": req.Headers != ""},
+		"success", http.StatusOK)
 	writeJSON(w, http.StatusOK, otelSettingsDTO())
 }
 
@@ -1919,6 +2026,10 @@ func AdminCloneEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	brand := ensureBranding(ev)
+	recordAuditStatus(r, "event.clone", "event", ev.ID,
+		fmt.Sprintf("%s cloned event #%d (%s) to event #%d %q (%s)", auditActorFromRequest(r).displayName(), id, src.Name, ev.ID, ev.Name, ev.Code),
+		map[string]any{"source_event_id": id, "source_event_name": src.Name, "event_id": ev.ID, "name": ev.Name, "code": ev.Code},
+		"success", http.StatusOK)
 	writeJSON(w, http.StatusOK, eventDTO(ev, brand))
 }
 
@@ -2006,6 +2117,10 @@ func AdminUpdateWebhookSettings(w http.ResponseWriter, r *http.Request) {
 	if nev == nil {
 		nev = []string{}
 	}
+	recordAuditStatus(r, "settings.webhooks.update", "settings", "webhooks",
+		fmt.Sprintf("%s updated webhook settings", auditActorFromRequest(r).displayName()),
+		map[string]any{"url_set": strings.TrimSpace(nu) != "", "enabled": ne, "events": nev, "secret_set": ns != "", "secret_changed": hasSecret},
+		"success", http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"url": nu, "enabled": ne, "events": nev, "webhook_secret_set": ns != ""})
 }
 
@@ -2016,6 +2131,9 @@ func AdminTestWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(u) == "" {
+		recordAuditStatus(r, "settings.webhooks.test", "settings", "webhooks",
+			fmt.Sprintf("%s attempted webhook test without a configured URL", auditActorFromRequest(r).displayName()),
+			map[string]any{"configured": false}, "failure", http.StatusBadRequest)
 		jsonError(w, "webhook url not configured", http.StatusBadRequest)
 		return
 	}
@@ -2035,6 +2153,9 @@ func AdminTestWebhook(w http.ResponseWriter, r *http.Request) {
 	client := &http.Client{Timeout: 5 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
+		recordAuditStatus(r, "settings.webhooks.test", "settings", "webhooks",
+			fmt.Sprintf("%s tested the webhook (delivery failed)", auditActorFromRequest(r).displayName()),
+			map[string]any{"ok": false, "delivery_status": 0}, "failure", http.StatusOK)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "status": 0, "body": err.Error()})
 		return
 	}
@@ -2044,7 +2165,15 @@ func AdminTestWebhook(w http.ResponseWriter, r *http.Request) {
 	if len(trunc) > 2048 {
 		trunc = trunc[:2048]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": resp.StatusCode >= 200 && resp.StatusCode < 300, "status": resp.StatusCode, "body": trunc})
+	ok := resp.StatusCode >= 200 && resp.StatusCode < 300
+	outcome := "success"
+	if !ok {
+		outcome = "failure"
+	}
+	recordAuditStatus(r, "settings.webhooks.test", "settings", "webhooks",
+		fmt.Sprintf("%s tested the webhook (status %d)", auditActorFromRequest(r).displayName(), resp.StatusCode),
+		map[string]any{"ok": ok, "delivery_status": resp.StatusCode}, outcome, http.StatusOK)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": ok, "status": resp.StatusCode, "body": trunc})
 }
 
 func AdminEventReport(w http.ResponseWriter, r *http.Request) {

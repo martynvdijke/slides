@@ -726,3 +726,109 @@ func TestQuestionMediaRoundTrip(t *testing.T) {
 		t.Fatalf("media not cleared: %+v", cleared)
 	}
 }
+
+func TestAuditTableAndRetentionMigration(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "test.db")
+	if err := Init(p); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	defer Close()
+	if err := migrate(); err != nil {
+		t.Fatalf("second migrate: %v", err)
+	}
+	for _, col := range []string{"created_at", "actor_type", "actor_id", "actor_username", "actor_role", "auth_method", "ip", "user_agent", "action", "entity_type", "entity_id", "target_type", "target_id", "summary", "metadata", "outcome", "http_status"} {
+		rows, err := DB.Query("PRAGMA table_info(audit_log)")
+		if err != nil {
+			t.Fatalf("table_info: %v", err)
+		}
+		found := false
+		for rows.Next() {
+			var cid, notnull, pk int
+			var name, ctype string
+			var dflt sql.NullString
+			if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+				t.Fatalf("scan: %v", err)
+			}
+			if name == col {
+				found = true
+			}
+		}
+		rows.Close()
+		if !found {
+			t.Fatalf("audit_log missing column %s", col)
+		}
+	}
+	if err := SetAuditRetentionDays(30); err != nil {
+		t.Fatalf("set retention: %v", err)
+	}
+	got, err := GetAuditRetentionDays()
+	if err != nil || got != 30 {
+		t.Fatalf("retention = %d, %v; want 30", got, err)
+	}
+}
+
+func TestAuditRecordListFilterAndPrune(t *testing.T) {
+	tmpDB(t)
+	id1, err := RecordAudit(AuditInput{
+		ActorType: "admin", ActorID: 1, ActorUsername: "alice", ActorRole: "admin", AuthMethod: "session",
+		IP: "203.0.113.10", UserAgent: "ua/1", Action: "event.create", EntityType: "event", EntityID: 7,
+		Summary: "alice created event #7", Metadata: `{"name":"Demo"}`, Outcome: "success", HTTPStatus: 200,
+	})
+	if err != nil {
+		t.Fatalf("RecordAudit: %v", err)
+	}
+	id2, err := RecordAudit(AuditInput{
+		ActorType: "anonymous", ActorUsername: "bob", AuthMethod: "password",
+		IP: "203.0.113.11", Action: "auth.login.failure", EntityType: "user", EntityID: 2,
+		Summary: "failed login for bob", Metadata: `{"reason":"bad_password"}`, Outcome: "failure", HTTPStatus: 401,
+	})
+	if err != nil {
+		t.Fatalf("RecordAudit 2: %v", err)
+	}
+	all, err := ListAudit(AuditFilter{})
+	if err != nil {
+		t.Fatalf("ListAudit: %v", err)
+	}
+	if len(all) != 2 || all[0].ID != id2 || all[1].ID != id1 {
+		t.Fatalf("order wrong: %+v", all)
+	}
+	if all[1].TargetType != "event" || all[1].TargetID != "7" || all[1].Status != "success" {
+		t.Fatalf("entry fields wrong: %+v", all[1])
+	}
+	byActor, _ := ListAudit(AuditFilter{Actor: "alice"})
+	if len(byActor) != 1 || byActor[0].ID != id1 {
+		t.Fatalf("actor filter: %+v", byActor)
+	}
+	byAction, _ := ListAudit(AuditFilter{Action: "auth.login.failure"})
+	if len(byAction) != 1 || byAction[0].ID != id2 {
+		t.Fatalf("action filter: %+v", byAction)
+	}
+	byTarget, _ := ListAudit(AuditFilter{TargetType: "event", TargetID: "7"})
+	if len(byTarget) != 1 || byTarget[0].ID != id1 {
+		t.Fatalf("target filter: %+v", byTarget)
+	}
+	byIP, _ := ListAudit(AuditFilter{IP: "203.0.113.11"})
+	if len(byIP) != 1 || byIP[0].ID != id2 {
+		t.Fatalf("ip filter: %+v", byIP)
+	}
+	paged, _ := ListAudit(AuditFilter{Limit: 1, Offset: 1})
+	if len(paged) != 1 || paged[0].ID != id1 {
+		t.Fatalf("paging: %+v", paged)
+	}
+	// keep-forever deletes nothing
+	if n, err := PruneAudit(0); err != nil || n != 0 {
+		t.Fatalf("PruneAudit(0)=%d,%v", n, err)
+	}
+	// backdate one entry and prune it
+	if _, err := DB.Exec("UPDATE audit_log SET created_at=? WHERE id=?", time.Now().UTC().AddDate(0, 0, -90).Format("2006-01-02T15:04:05.000Z"), id1); err != nil {
+		t.Fatalf("backdate: %v", err)
+	}
+	n, err := PruneAudit(30)
+	if err != nil || n != 1 {
+		t.Fatalf("PruneAudit(30)=%d,%v", n, err)
+	}
+	left, _ := ListAudit(AuditFilter{})
+	if len(left) != 1 || left[0].ID != id2 {
+		t.Fatalf("after prune: %+v", left)
+	}
+}

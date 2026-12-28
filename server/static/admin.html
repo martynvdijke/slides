@@ -164,6 +164,9 @@ details[open] .chev{transform:rotate(180deg)}
       <button type="button" data-view="leaderboard" data-workspace="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 21h8"/><path d="M12 17a4 4 0 004-4V5H8v8a4 4 0 004 4z"/><path d="M5 8H3a4 4 0 004 4"/><path d="M19 8h2a4 4 0 01-4 4"/></svg> Leaderboard</button>
       <button type="button" data-view="stats" data-workspace="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg> Stats</button>
       <button type="button" data-view="settings" data-workspace="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 1v2"/><path d="M12 21v2"/><path d="M4.22 4.22l1.42 1.42"/><path d="M18.36 18.36l1.42 1.42"/><path d="M1 12h2"/><path d="M21 12h2"/></svg> Settings</button>
+      <div class="nav-divider" aria-hidden="true"></div>
+      <div class="nav-group-label">Security</div>
+      <button type="button" data-view="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><path d="M9 3h6v4H9z"/><path d="M9 12h6"/><path d="M9 16h6"/></svg> Audit log</button>
     </nav>
     <div class="mt-auto p-3.5 border-t border-white/10 grid gap-2.5">
       <div class="pill text-[0.72rem]" id="otel-mini">OTel: —</div>
@@ -560,6 +563,53 @@ details[open] .chev{transform:rotate(180deg)}
           </div>
           <div id="otel-status" class="grid gap-2 text-[#9AA0B8] text-[0.9rem]">Loading…</div>
         </form>
+      </div>
+    </section>
+
+    <!-- Audit log view -->
+    <section data-panel="audit" class="hidden" aria-labelledby="audit-title">
+      <div class="admin-top">
+        <div>
+          <h1 id="audit-title" class="font-bold tracking-[-0.04em] text-[1.5rem] m-0">Audit log</h1>
+          <p class="section-sub">Account activity and mutating operations, newest first.</p>
+        </div>
+        <button class="btn btn-ghost btn-small" type="button" id="btn-audit-refresh">Refresh</button>
+      </div>
+      <div class="glass card-pad mb-4">
+        <form id="form-audit-filter" class="grid gap-2.5">
+          <div class="form-row cols3">
+            <div class="field"><label for="audit-actor">Actor</label><input id="audit-actor" class="input" placeholder="username or id"></div>
+            <div class="field"><label for="audit-action">Action</label><input id="audit-action" class="input" placeholder="auth.login.success"></div>
+            <div class="field"><label for="audit-target-type">Target type</label><input id="audit-target-type" class="input" placeholder="event, question…"></div>
+            <div class="field"><label for="audit-target-id">Target id</label><input id="audit-target-id" class="input" placeholder="42"></div>
+            <div class="field"><label for="audit-ip">IP</label><input id="audit-ip" class="input" placeholder="203.0.113.5"></div>
+            <div class="field"><label for="audit-from">From</label><input id="audit-from" class="input" type="date"></div>
+            <div class="field"><label for="audit-to">To</label><input id="audit-to" class="input" type="date"></div>
+            <div class="field"><label for="audit-limit">Limit</label><input id="audit-limit" class="input" type="number" min="1" max="500" value="100"></div>
+          </div>
+          <div class="inline gap-2">
+            <button class="btn btn-primary btn-small" type="submit">Filter</button>
+            <button class="btn btn-ghost btn-small" type="button" id="btn-audit-clear">Clear</button>
+            <span id="audit-status" class="text-[#9AA0B8] text-[0.85rem]"></span>
+          </div>
+        </form>
+      </div>
+      <div class="glass card-pad" style="overflow:auto">
+        <table class="audit-table" style="width:100%;border-collapse:collapse;font-size:.82rem">
+          <thead>
+            <tr style="text-align:left;color:var(--muted)">
+              <th style="padding:6px 8px">Time</th>
+              <th style="padding:6px 8px">Actor</th>
+              <th style="padding:6px 8px">IP</th>
+              <th style="padding:6px 8px">Action</th>
+              <th style="padding:6px 8px">Target</th>
+              <th style="padding:6px 8px">Summary</th>
+              <th style="padding:6px 8px">Status</th>
+              <th style="padding:6px 8px">Details</th>
+            </tr>
+          </thead>
+          <tbody id="audit-rows"><tr><td colspan="8" style="padding:10px;color:var(--muted)">Loading…</td></tr></tbody>
+        </table>
       </div>
     </section>
   </main>

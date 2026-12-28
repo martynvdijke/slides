@@ -387,6 +387,13 @@ func migrate() error {
 	if _, err := DB.Exec("CREATE INDEX IF NOT EXISTS idx_fcm_tokens_user ON fcm_tokens(user_id)"); err != nil {
 		return err
 	}
+	// Append-only audit trail (account/auth events and mutating operations).
+	if _, err := DB.Exec(auditTableDDL()); err != nil {
+		return err
+	}
+	if err := ensureColumn("settings", "audit_retention_days", "audit_retention_days INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
 	// Additive migrations for databases created before these columns existed.
 	if err := ensureColumn("questions", "media_url", "media_url TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
