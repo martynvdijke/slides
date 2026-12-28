@@ -1,3 +1,10 @@
+# [1.35.0](https://github.com/martynvdijke/slides/compare/v1.34.0...v1.35.0) (2026-12-28)
+
+
+### Features
+
+* add account and operation audit logging ([#60](https://github.com/martynvdijke/slides/issues/60)) ([0d5458c](https://github.com/martynvdijke/slides/commit/0d5458cdb2ad37efe1ab57c749f551c03cbcf95f))
+
 # [1.34.0](https://github.com/martynvdijke/slides/compare/v1.33.0...v1.34.0) (2026-12-25)
 
 
