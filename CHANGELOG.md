@@ -1,3 +1,10 @@
+## [1.35.3](https://github.com/martynvdijke/slides/compare/v1.35.2...v1.35.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** add @slidev/export for PDF exports ([82f724f](https://github.com/martynvdijke/slides/commit/82f724fbd608dcf3872d2e7454d888391c623263))
+
 ## [1.35.2](https://github.com/martynvdijke/slides/compare/v1.35.1...v1.35.2) (2026-12-30)
 
 ## [1.35.1](https://github.com/martynvdijke/slides/compare/v1.35.0...v1.35.1) (2026-12-29)
