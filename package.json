@@ -19,6 +19,7 @@
     "@playwright/test": "^1.63.0",
     "@slidev/addon-comark": "^54.0.0",
     "@slidev/cli": "^54.0.0",
+    "@slidev/export": "^54.0.0",
     "@slidev/theme-default": "^0.25.0",
     "@slidev/theme-seriph": "^0.25.0",
     "playwright-chromium": "^1.63.0"
